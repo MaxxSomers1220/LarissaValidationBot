@@ -1,0 +1,71 @@
+(() => {
+    'use strict';
+    const panel = document.getElementById('lr-panel');
+    const form = document.getElementById('larissa-run-form');
+    const notice = document.getElementById('lr-feedback');
+    if (!panel || !form || !notice || form.dataset.bound) return;
+
+    // Resolve the framework object without evaluating JS expressions. Unrecognized
+    // host syntax leaves the standard CSRF-protected HTML form fully functional.
+    const key = (panel.dataset.bridge || '').trim()
+        .replace(/\[['"]([A-Za-z0-9_$-]+)['"]\]/g, '.$1').replace(/^window\./, '');
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z0-9_$-]+)*$/.test(key)) return;
+    let bridge = window;
+    for (const part of key.split('.')) {
+        if (['__proto__', 'prototype', 'constructor'].includes(part) || !bridge) return;
+        bridge = bridge[part];
+    }
+    if (!bridge || typeof bridge.ajax !== 'function') return;
+    const home = new URL(panel.dataset.home, location.href);
+    if (home.origin !== location.origin) return;
+    form.dataset.bound = 'true';
+    let running = false;
+    let manual = false;
+    const buttons = Array.from(panel.querySelectorAll('button[name="larissa_check"]:not(:disabled)'));
+    function message(text) {
+        notice.hidden = false;
+        notice.textContent = text;
+        notice.focus();
+    }
+    function recovery(text, fallback) {
+        message(text + ' ');
+        const link = document.createElement('a');
+        link.href = home.href;
+        link.textContent = 'Refresh dashboard';
+        notice.appendChild(link);
+        if (fallback) {
+            manual = true;
+            notice.appendChild(document.createTextNode('. The next run uses a standard form. No automatic retry was sent.'));
+        }
+        running = false;
+        buttons.forEach(button => { button.disabled = false; });
+    }
+    form.addEventListener('submit', async event => {
+        if (manual || !event.submitter) return;
+        event.preventDefault();
+        if (running) return;
+        const payload = {
+            larissa_check: event.submitter.value,
+            larissa_context: form.elements.larissa_context.value,
+            larissa_previous: form.elements.larissa_previous.value
+        };
+        running = true;
+        buttons.forEach(button => { button.disabled = true; });
+        message('Running checks and confirming the saved evidence…');
+        try {
+            const reply = await bridge.ajax('larissa-run', payload);
+            if (reply && reply.ok === true && /^[a-f0-9]{24}$/.test(reply.run)) {
+                home.searchParams.set('larissa_run', reply.run);
+                location.assign(home.href);
+                return;
+            }
+            const status = reply && reply.status;
+            if (status === 422) return recovery('Check the REDCap target and review interval in Larissa settings.', false);
+            if (status === 429) return recovery('Wait five seconds between runs.', false);
+            if (status === 409) return recovery('The environment, settings or history changed.', false);
+            if (status === 403) return recovery('Access denied. Reopen Larissa in Control Center.', false);
+            if (status === 503) return recovery('Saved evidence could not be confirmed. Check the module log before retrying.', false);
+        } catch (_) { /* Avoid displaying raw host exceptions. */ }
+        recovery('The server response was unavailable. Check the history before retrying.', true);
+    });
+})();

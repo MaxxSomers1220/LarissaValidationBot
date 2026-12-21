@@ -1,0 +1,66 @@
+[
+    {
+        "id": "db303785117012784e29ea96",
+        "started": 1797891316,
+        "module": "0.1.0",
+        "library": "1.0.0",
+        "redcap": "17.3.34",
+        "php": "8.3.37",
+        "results": {
+            "ENV-01": {
+                "status": "Pass",
+                "actual": "17.3.34",
+                "at": 1797891316,
+                "us": 240
+            },
+            "ENV-02": {
+                "status": "Pass",
+                "actual": "8.3.37",
+                "at": 1797891316,
+                "us": 47
+            },
+            "ENV-03": {
+                "status": "Pass",
+                "actual": "America/New_York (UTC-05:00)",
+                "at": 1797891316,
+                "us": 29992
+            },
+            "EM-01": {
+                "status": "Pass",
+                "actual": "larissa_v0.1.0",
+                "at": 1797891316,
+                "us": 39
+            },
+            "DB-01": {
+                "status": "Pass",
+                "actual": "Returned 1",
+                "at": 1797891316,
+                "us": 131
+            },
+            "WEB-01": {
+                "status": "Pass",
+                "actual": "PHP reports HTTPS",
+                "at": 1797891316,
+                "us": 21
+            },
+            "WEB-02": {
+                "status": "Warning",
+                "actual": "Disabled",
+                "at": 1797891316,
+                "us": 338
+            },
+            "WEB-03": {
+                "status": "Warning",
+                "actual": "Disabled",
+                "at": 1797891316,
+                "us": 7
+            },
+            "WEB-04": {
+                "status": "Warning",
+                "actual": "Enabled",
+                "at": 1797891316,
+                "us": 3
+            }
+        }
+    }
+]

@@ -1,0 +1,61 @@
+{
+    "name": "Larissa",
+    "namespace": "RigbysCloud\\LarissaExternalModule",
+    "description": "Super-user environment checks, historical evidence and revalidation reminders in Control Center. Intended for DEV testing.",
+    "authors": [
+        {
+            "name": "Rigby's Cloud",
+            "email": "larissa@example.invalid",
+            "institution": "Rigby's Cloud"
+        }
+    ],
+    "framework-version": 17,
+    "compatibility": {
+        "php-version-min": "8.0.0",
+        "redcap-version-min": "17.3.5"
+    },
+    "documentation": "README.md",
+    "links": {
+        "control-center": [
+            {
+                "name": "Larissa",
+                "icon": "fas fa-clipboard-check",
+                "url": "dashboard.php",
+                "show-header-and-footer": true
+            }
+        ]
+    },
+    "auth-ajax-actions": [
+        "larissa-run"
+    ],
+    "system-settings": [
+        {
+            "key": "larissa-target-release",
+            "type": "text",
+            "name": "Expected REDCap version (for example 17.3.34). Leave blank for 17.3.34. Use three numeric parts."
+        },
+        {
+            "key": "larissa-review-days",
+            "type": "dropdown",
+            "name": "Repeat the full set of checks after this interval. Version or target changes always require a new run.",
+            "choices": [
+                {
+                    "name": "Only when a version or setting changes (default)",
+                    "value": "0"
+                },
+                {
+                    "name": "7 days",
+                    "value": "7"
+                },
+                {
+                    "name": "30 days",
+                    "value": "30"
+                },
+                {
+                    "name": "90 days",
+                    "value": "90"
+                }
+            ]
+        }
+    ]
+}

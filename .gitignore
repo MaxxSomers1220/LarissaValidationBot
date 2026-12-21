@@ -1,0 +1,11 @@
+/dist/
+/tests/*.html
+/tests/*.csv
+/tests/report.json
+__pycache__/
+*.pyc
+*.zip
+.DS_Store
+.env
+.env.*
+*.log

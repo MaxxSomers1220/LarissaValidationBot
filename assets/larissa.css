@@ -1,0 +1,89 @@
+.larissa-panel {
+    --ink:#19253f; --quiet:#52617a; --line:#dce2ec; --brand:#5137a4;
+    background:#fff; color:var(--ink); font:14px/1.48 system-ui,-apple-system,"Segoe UI",sans-serif;
+    width:100%; max-width:1060px; padding:18px 16px; margin:0 auto; text-align:left; container-type:inline-size;
+}
+.larissa-panel *, .larissa-panel {box-sizing:border-box}
+.larissa-panel h2,.larissa-panel h3,.larissa-panel p,.larissa-panel form {margin:0; padding:0; color:inherit; font-family:inherit; line-height:1.45}
+.larissa-panel h2 {font-weight:720; letter-spacing:-.8px; font-size:29px}
+.larissa-panel h3 {font-weight:660; font-size:17px}
+.larissa-panel a {color:var(--brand); text-decoration:underline; text-underline-offset:3px}
+.larissa-panel [aria-current] {font-weight:700}
+.larissa-panel .lr-head,.larissa-panel .lr-line,.larissa-panel .lr-tags,.larissa-panel .lr-exports {
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+}
+.larissa-panel .lr-head {border-bottom:2px solid var(--ink); padding-bottom:16px}
+.larissa-panel .lr-head p,.larissa-panel .lr-meta,.larissa-panel .lr-intro,.larissa-panel .lr-footer {
+    color:var(--quiet); font-size:13px; font-variant-numeric:tabular-nums
+}
+.larissa-panel .lr-intro,.larissa-panel .lr-footer {margin:13px 0 16px}
+.larissa-panel .lr-btn {
+    background:#fff; border:1px solid #c7cfe0; border-radius:6px; box-shadow:none; min-height:34px;
+    font:600 13px/1.35 system-ui,sans-serif; color:#342b73; padding:7px 13px; cursor:pointer
+}
+.larissa-panel .lr-btn:hover {background:#f2efff; border-color:#745bc0}
+.larissa-panel .lr-btn.lr-primary {color:#fff; background:var(--brand); padding:11px 17px; border-color:var(--brand); font-size:14px}
+.larissa-panel .lr-btn.lr-primary:hover {background:#3e2589}
+.larissa-panel :is(button,summary,a):focus-visible {outline:3px solid #0378ad; outline-offset:3px}
+.larissa-panel .lr-summary,.larissa-panel .lr-hint {background:#f5f4fb; border-left:4px solid #745bc0; padding:16px 18px; margin-bottom:15px}
+.larissa-panel .lr-summary .lr-line + .lr-line {margin-top:13px}
+.larissa-panel .lr-tags,.larissa-panel .lr-exports {justify-content:flex-start; gap:7px}
+.larissa-panel .lr-tag {display:inline-block; font-size:12px; line-height:1.35; font-weight:650; border-radius:5px; padding:4px 9px; white-space:nowrap}
+.larissa-panel .lr-pass {background:#ddf5ea; color:#125c42}
+.larissa-panel .lr-warn {background:#fff0cc; color:#794705}
+.larissa-panel .lr-fail {background:#ffe2e6; color:#922035}
+.larissa-panel .lr-neutral {background:#eaf0f6; color:#485873}
+.larissa-panel .lr-table {border:1px solid var(--line); border-radius:8px}
+.larissa-panel .lr-row {display:grid; align-items:center; grid-template-columns:minmax(180px,1.15fr) minmax(140px,1fr) 120px 62px; gap:12px; padding:10px 15px}
+.larissa-panel .lr-row + .lr-row {border-top:1px solid var(--line)}
+.larissa-panel .lr-labels {font-size:12px; font-weight:650; color:var(--quiet); background:#f7f9fb; border-radius:8px 8px 0 0}
+.larissa-panel .lr-value {overflow-wrap:anywhere; font-variant-numeric:tabular-nums; font-size:13px}
+.larissa-panel details {margin:0; padding:0; background:transparent; border:0; min-width:0}
+.larissa-panel summary {color:var(--ink); cursor:pointer; display:list-item; font-size:14px; font-weight:620; padding:5px 0; line-height:1.5}
+.larissa-panel summary::marker {color:#63539f}
+.larissa-panel summary:hover {color:var(--brand)}
+.larissa-panel .lr-row:has(details[open]) {align-items:start; background:#fafbfe}
+.larissa-panel .lr-detail {font-size:13px; overflow-wrap:anywhere}
+.larissa-panel .lr-detail p {margin-top:7px}
+.larissa-panel .lr-row .lr-btn {justify-self:end; align-self:start}
+.larissa-panel .lr-more {border-bottom:1px solid var(--line); padding:13px 2px}
+.larissa-panel .lr-more dl {margin:15px 0 0}
+.larissa-panel .lr-more dd {margin:1px 0 12px; color:var(--quiet)}
+.larissa-panel .lr-history {padding:9px 0}
+@container (max-width:640px) {
+    .larissa-panel .lr-row {grid-template-columns:minmax(0,1fr) auto; gap:7px; padding:13px}
+    .larissa-panel .lr-labels {display:none}
+    .larissa-panel .lr-row details {grid-area:1/1}
+    .larissa-panel .lr-row .lr-btn {grid-area:1/2; min-height:40px}
+    .larissa-panel .lr-value {grid-area:2/1}
+    .larissa-panel .lr-row>div {grid-area:2/2; justify-self:end}
+}
+.larissa-panel .lr-help {padding:7px 0}
+.larissa-panel .lr-help summary {font-size:13px; color:var(--brand); width:max-content}
+.larissa-panel .lr-help p {color:var(--quiet); font-size:13px; margin:4px 0 8px}
+.larissa-panel .lr-guide {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:9px 0 12px; gap:10px}
+.larissa-panel .lr-guide>div {padding:14px 15px; background:#f5f4fb; border-radius:7px; border-top:3px solid #7860bf}
+.larissa-panel .lr-guide>div:nth-child(2) {border-color:#3675ad}
+.larissa-panel .lr-guide>div:last-child {border-color:#208563}
+.larissa-panel .lr-snapshot {margin:19px 0 14px}
+.larissa-panel .lr-snapshot p,.larissa-panel .lr-summary p {overflow-wrap:anywhere; margin-top:5px}
+.larissa-panel .lr-summary.lr-good {border-color:#228461; background:#eef9f5}
+.larissa-panel .lr-summary.lr-review {border-color:#cc870b; background:#fff8e9}
+.larissa-panel .lr-summary.lr-stop {border-color:#aa3e4f; background:#fef1f2}
+.larissa-panel .lr-tasks {margin-top:7px}
+.larissa-panel .lr-tasks summary {font-size:13px}
+.larissa-panel .lr-task {display:flex; gap:12px; justify-content:space-between; align-items:center; border-top:1px solid #0001; padding:7px 0; font-size:13px}
+.larissa-panel .lr-actions {padding-top:12px}
+.larissa-panel .lr-btn:disabled {cursor:wait; opacity:.6}
+.larissa-panel .lr-diff {color:#805512; font-size:13px}
+.larissa-panel .lr-row:has(details[open]) {grid-template-columns:minmax(0,1fr) auto}
+.larissa-panel .lr-row:has(details[open])>.lr-value {display:none}
+.larissa-panel .lr-row:has(details[open])>div {grid-area:2/1}
+.larissa-panel .lr-row:has(details[open])>.lr-btn {grid-area:1/2}
+.larissa-panel #lr-feedback {background:#edebfc; color:#342b73; margin:10px 0; padding:12px}
+.larissa-panel [hidden] {display:none !important}
+@container (max-width:640px) {
+    .larissa-panel .lr-guide {grid-template-columns:1fr}
+    .larissa-panel .lr-row:has(details[open])>div {justify-self:start}
+    .larissa-panel .lr-task {align-items:flex-start; flex-wrap:wrap}
+}
