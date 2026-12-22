@@ -1,13 +1,21 @@
-# Larissa · v0.3.4
+# Larissa · v0.3.5 · Validation Foundation
+
+**Rigby’s Cloud · Confidence in every deployment**
 
 Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**ifecycle **A**ssurance for **R**EDCap **I**ntegrity, **S**ecurity and **S**ystem **A**ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… **L**et’s **A**ctually **R**eview **I**t before **S**omething **S**erious **A**rises. 😉
 
 **DEV candidate for REDCap 17.3.5+, External Module Framework 17 and PHP 8.0+.** These are declared prerequisites. Use the PHP version supported by your REDCap release. No REDCap instance was involved in the offline tests. Run the host security scan and staging checks before relying on findings.
 
+## What Larissa can tell you
+
+Larissa is a system-level REDCap External Module. It checks its own installation, records read-only observations about one REDCap instance and compares selected results before and after a change. Everything runs locally. The site decides what needs testing, which evidence is sufficient and whether a change can proceed.
+
+The [validation methodology](docs/methodology.md) explains how to choose tests by risk and distinguish **Automated observation**, **Automated verification**, **Manual verification** and **Documentary evidence**. Larissa runs the automated checks. The other methods identify work for the local team. For example, identifying an authentication method leaves sign-in and sign-out behavior for a designated tester to verify.
+
 ## Installation
 
 1. Confirm the destination is DEV, isolated from production. Export evidence before switching versions and keep the previous folder for rollback. For a new installation confirm the prefix larissa is available.
-2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.3.4/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
+2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.3.5/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
 3. In **Control Center → External Modules → Manage** run Module Security Scanning and review findings before activation. Enable Larissa at system level only. Leave project and all-project enablement off. The author email is a pilot placeholder.
 4. Open **Larissa** as a system administrator. No external service, project, credential, agent, scheduled task, shell access or PHP worker change is required. Administrator actions write only Larissa settings and evidence. The hosting framework may record normal access logs.
 
@@ -24,7 +32,7 @@ All fields can stay blank on first use. Configure through Larissa’s system set
 | API and survey expectations | Observe only | Explicitly require Enabled or Disabled to evaluate a profile flag. These flags do not establish actual service availability. |
 | Manifest SHA-256 | No independent reference | Supply the independently verified digest for this release to check packaged code. See below. |
 
-Use a distinct environment and alias before capturing baselines. After cloning a database change these labels before running Larissa. They are local operator labels, not authenticated host identifiers. Two copies with identical settings cannot be distinguished. Never enter hostnames, user names, credentials or identifying data.
+Use a distinct environment and alias before capturing baselines. After cloning a database change these labels before running Larissa. Operators supply these labels. Two copies with identical settings cannot be distinguished. Never enter hostnames, user names, credentials or identifying data.
 
 ## Verify Larissa
 
@@ -36,15 +44,29 @@ For integrity checks LAR-004 and LAR-006, compare the receipt against an indepen
 
 1. Open **Verification profiles and baselines**. Full verification, Pre-upgrade and Post-upgrade each cover 32 definitions. Four deferred services remain Not Verified. The other four profiles cover smaller subsets. Qualification labels describe scope only.
 2. Run Pre-upgrade and export the run. Keep its 24-character ID. After the ten-second cooldown select Post-upgrade with that full baseline. First compare without changing the host. A changed policy is shown separately from a regression. Previous expectations are preserved.
-3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.3.4. Existing v0.3.2 and v0.3.3 log entries remain exportable under local retention. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
-4. Export JSON, CSV and printable HTML. Observed is a presentation label. A detected version without a target has a successful detection status and no policy verdict. Optional extensions and services have Not Applicable policy status when observed. Unavailable signals remain Not Verified. Scoped IDs distinguish review, profile and self checks. Shared fact names identify equivalent readings across the two libraries.
+3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.3.5. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
+4. Export JSON, CSV and printable HTML. Retain the evidence before local logs expire or you switch versions.
 5. The separate nine-check dashboard controls review reminders. Profile runs do not complete a dashboard review. If recent evidence fails validation, new runs in the affected view pause. Intact entries can still be exported while available. Preserve the native logs and escalate for review. Never edit historical evidence to bypass a check.
+
+## Reading an exported report
+
+Each new report combines the scope and run ID into a stable document ID. All three formats for that run share the ID, revision **1**, status **For review** and evidence reference. A second run gets a new ID. Read the environment label, alias, execution time, versions, expectation and limitations together. Archived profile runs from before v0.3.5 keep their original format. Dashboard reports retain historical observations and expectations.
+
+| What the report displays | Raw status | Meaning |
+|---|---|---|
+| Observed for a readable release with no target | Pass | Detection succeeded. No site policy was evaluated. |
+| Observed for profile PHP version or authentication method | Pass | The profile identified the value. The dashboard separately checks Larissa’s PHP minimum. Login behavior needs a local test. |
+| Observed for an optional extension or service flag | Not Applicable | The site has set no requirement for this reading. |
+| Pass or Warning with an explicit release target | Pass or Warning | The installed release matches or differs from the target. |
+| Not Verified | Not Verified | The signal is unavailable or the service requires separate evidence. |
+
+Use the scoped check ID when citing a result. A shared fact name links equivalent readings across views. The `requirement_key` is a placeholder for mapping a check to a local requirement. Keep the actual mapping, manual results, source documents and review decisions in your local process. A report does not grant approval.
 
 ## First DEV run
 
-1. Confirm that opening the dashboard creates no verification run. Expand **Quick guide**. Select **Run** beside **REDCap release** and compare the observation to your intended build. Investigate any unexpected version before continuing.
+1. Confirm that opening the dashboard creates no verification run. Expand **Quick guide**. Select **Run** beside **REDCap release** and compare the observation to your intended build. Investigate any unexpected version before continuing. On a fresh DEV installation, verify that both views show **Observed** with no target. Set a temporary different target in Larissa only, rerun the release check in each view and expect **Warning**. Restore the intended setting and reopen both views before collecting a baseline.
 2. Wait five seconds. Select **Run all 9 checks**. In **External Modules → View Logs**, confirm a single `Larissa verification run` entry for that action. Compare the run ID and operator with the dashboard. Expand a row for its method and limits. Resolve open tasks and use **Recheck** for individual observations.
-3. Open **Run history**. Check the previous entry and compare its ID and values across JSON, CSV and Print view. Refreshing, selecting and exporting must leave the run count unchanged. If upgrading, confirm older v0.1.0 observations still carry the original version and expectations wherever that history is available.
+3. Open **Run history**. Compare the previous entry’s document ID, labels, expectations and values across JSON, CSV and Print view. Repeat for a profile and a self-check. Refreshing, selecting and exporting must leave the run count unchanged. If upgrading, confirm retained observations still carry their original versions and expectations.
 4. Test a different review interval, confirm the dashboard calls for revalidation, and restore the intended setting. Perform a full run with the final settings. A single recheck alone cannot establish a full baseline.
 5. Verify the authenticated AJAX action and standard form path, including native CSRF and session expiry. Confirm an ordinary test account cannot access the dashboard, history, run or export actions, including through a saved URL. Check this on the actual DEV host before relying on the results.
 
@@ -58,7 +80,7 @@ For integrity checks LAR-004 and LAR-006, compare the receipt against an indepen
 | WEB-01 | PHP's HTTPS signal | A TLS-terminating proxy may yield **Not Verified**. Check browser TLS and trusted proxy configuration separately. |
 | WEB-02 through WEB-04 | PHP defaults for Secure and HttpOnly cookies and the error display setting | Inspect the actual browser cookie and local error handling separately. |
 
-**Pass** applies to the stated observation. **Warning** calls for review. **Fail** marks a definite mismatch. **Error** means the check could not complete. **Not Verified** indicates missing evidence. **Not run** marks a check absent from the selected snapshot. Separate service checks for API, email, cron, storage, surveys and authentication are listed for manual follow-up.
+**Pass** applies to the stated criterion. **Warning** calls for review. **Fail** marks a definite mismatch. **Error** means the check could not complete. **Not Verified** indicates missing evidence. **Not Applicable** means a criterion does not apply. **Not run** marks a check absent from the selected snapshot. Service behavior requires independent follow-up.
 
 ## Evidence and access
 
@@ -68,6 +90,10 @@ For integrity checks LAR-004 and LAR-006, compare the receipt against an indepen
 - The dashboard compares site labels, REDCap, PHP, Larissa, the check library, the expected release and the review interval. A mismatch, an unknown REDCap build or elapsed interval calls for a new full run. Earlier results retain the expectations used when captured. Checks run on the node handling the request.
 - The current task list combines the most recent full set with later individual rechecks in the same environment. It considers up to 25 recent native runs plus available legacy entries. If a baseline falls outside this window, run all nine again. Older native pages remain browsable. Change indicators compare the latest available observation for each check in that window.
 - Use one operator at a time. Dashboard runs use a five-second cooldown and stale-form checks. Profile runs use a separate ten-second cooldown. Simultaneous requests can still race. This pilot provides technical observations only. Formal validation, approval, long-term archiving and tamper protection require separate processes.
+
+## Scope and future work
+
+This release lays the groundwork for mapping requirements to evidence. Local requirements management, coverage analysis and wider system inventory remain future work. Larissa does not automate project workflows, execute remote tests, take backups, trigger infrastructure snapshots or issue electronic signatures or compliance determinations.
 
 ## Troubleshooting and rollback
 

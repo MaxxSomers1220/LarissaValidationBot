@@ -1,6 +1,8 @@
 <?php
 namespace RigbysCloud\LarissaExternalModule\Profiles;
 
+use RigbysCloud\LarissaExternalModule\Evidence;
+
 function escape($s): string
 {
     return htmlspecialchars((string)$s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
@@ -8,10 +10,21 @@ function escape($s): string
 
 function displayStatus(array $row): string
 {
-    $label=$row['assessment']??'Verification';
-    if (($label==='Observation' && $row['status']==='Not Applicable') ||
-        ($label==='Detection only' && $row['status']==='Pass')) return 'Observed';
-    return $row['status'];
+    return $row['display_status'] ?? Evidence::displayStatus($row['status'],$row['assessment']??'Verification');
+}
+
+/** Keep JSON and CSV field names stable while making printed evidence easy to read. */
+function reportFields(array $fields): string
+{
+    $labels=['requirement_key'=>'Mapping key','started_utc'=>'Started (UTC)','sha256'=>'Snapshot SHA-256',
+        'target'=>'Target REDCap','library_version'=>'Library version','module_version'=>'Larissa version',
+        'redcap_version'=>'REDCap version','duration_ms'=>'Duration (ms)','run_id'=>'Run ID'];
+    $html='';
+    foreach ($fields as $key=>$value) {
+        $label=$labels[$key]??ucfirst(str_replace('_',' ',$key));
+        $html.='<div><b>'.escape($label).'</b> '.escape($value).'</div>';
+    }
+    return $html;
 }
 
 function report(array $run,string $format): string
@@ -31,30 +44,40 @@ function report(array $run,string $format): string
         rewind($stream);
         return stream_get_contents($stream);
     }
-    $html='<!doctype html><meta charset=utf-8><title>Larissa · Verification report</title>
-    <style>body{font:15px/1.5 system-ui;color:#16354b;max-width:960px;margin:4% auto;padding:2%}
+    if ($format!=='html') throw new \InvalidArgumentException('Unsupported format.');
+    $html='<!doctype html><html lang="en"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Larissa · Verification report</title>
+    <style>body{font:15px/1.5 system-ui;color:#16354b;max-width:960px;margin:4% auto;padding:2%;overflow-wrap:anywhere}
     header{border-top:6px solid #08786f;padding:18px;background:#eef6f7}section,tr{break-inside:avoid}
     h2{color:#08786f}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px;border-bottom:1px solid #ccd9df}
     section{border-top:2px solid #08786f;padding-bottom:14px}b{display:inline-block;min-width:145px}div{overflow-wrap:anywhere}
-    @media print{body{font-size:10pt}article{break-before:page}}</style>
+    @media print{body{font-size:10pt;margin:0}article{break-before:page}}</style></head><body>
     <header>RIGBY’S CLOUD &nbsp; / &nbsp; LARISSA<h1>Verification report</h1>'.
-    escape($run['environment'].' · '.$run['scenario'].' · '.$run['profile'].' · '.$run['executed']).'</header>';
+    escape($run['environment'].' · '.$run['scenario'].' · '.$run['profile'].' · '.$run['executed']);
+    if (isset($run['document_id'])) {
+        $html.='<p>'.escape($run['document_id'].' · Revision '.$run['document_revision'].' · '.$run['document_status']).'</p>';
+        // The header and normalized fields above cover these legacy aliases.
+        unset($run['document_id'],$run['document_revision'],$run['document_status'],$run['environment'],
+            $run['scenario'],$run['profile'],$run['executed'],$run['library'],$run['redcap']);
+    }
+    $html.='</header>';
     $html.='<h2>Summary</h2>';
     foreach (array_count_values(array_map(fn($r)=>displayStatus($r),$rows)) as $status=>$n) $html.=escape("$status ($n)").' &nbsp; ';
     $html.='<p>Read-only observations at execution time. Observed means no site requirement was set. Review warnings against local policy. Deferred services are outside automated coverage.</p>';
-    foreach ($run as $key=>$value) $html.='<div><b>'.escape(ucfirst(str_replace('_',' ',$key))).'</b>'.escape($value).'</div>';
-    $html.='<h2>Findings and changes</h2><table><tr><th>Check</th><th>Previous</th><th>Current</th><th>Comparison</th></tr>';
+    $html.=reportFields($run).'<h2>Findings and changes</h2>';
+    $findings='';
     foreach ($rows as $r) {
         if (in_array(displayStatus($r),['Pass','Observed'],true) && in_array($r['comparison'],['No baseline','Unchanged'])) continue;
-        $html.='<tr>';
-        foreach ([$r['name'],$r['previous'],displayStatus($r).' · '.$r['actual'],$r['comparison']] as $cell) $html.='<td>'.escape($cell).'</td>';
-        $html.='</tr>';
+        $findings.='<tr>';
+        foreach ([$r['name'],$r['previous'],displayStatus($r).' · '.$r['actual'],$r['comparison']] as $cell) $findings.='<td>'.escape($cell).'</td>';
+        $findings.='</tr>';
     }
-    $html.='</table><h2>Manual review</h2><p>Record exceptions, independent service checks and follow-up actions.</p><hr><br><hr><article><h2>Evidence by check</h2>';
+    $html.=$findings==='' ? '<p>No exceptions or changes in this scope.</p>' :
+        '<table><thead><tr><th>Check</th><th>Previous</th><th>Current</th><th>Comparison</th></tr></thead><tbody>'.$findings.'</tbody></table>';
+    $html.='<h2>Manual review</h2><p>Record exceptions, independent service checks and follow-up actions.</p><hr><br><hr><article><h2>Evidence by check</h2>';
     foreach ($rows as $row) {
         $html.='<section><h3>'.escape(($row['scoped_id']??$row['id']).' · '.$row['name'].' · '.displayStatus($row)).'</h3>';
-        foreach ($row as $key=>$value) $html.='<div><b>'.escape(ucfirst($key)).'</b>'.escape($value).'</div>';
-        $html.='</section>';
+        unset($row['status'],$row['display_status'],$row['name'],$row['scoped_id'],$row['id']);
+        $html.=reportFields($row).'</section>';
     }
-    return $html.'</article>';
+    return $html.'</article></body></html>';
 }

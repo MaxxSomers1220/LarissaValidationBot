@@ -5,6 +5,7 @@ use RigbysCloud\LarissaExternalModule\LarissaExternalModule as Module;
 
 // Never take a path from a request or manifest.
 const RELEASE_FILES = [
+    'docs/methodology.md','lib/Evidence.php',
     'config.json','LarissaExternalModule.php','README.md','dashboard.php','run.php','export.php',
     'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/Dashboard.php',
     'lib/History.php','lib/Legacy.php','lib/Report.php','lib/Review.php','profiles.php',
@@ -12,7 +13,7 @@ const RELEASE_FILES = [
     'profiles/Store.php','profiles/SelfCheck.php'
 ];
 
-const LIBRARY_FILES = ['lib/Checks.php','lib/Facts.php','profiles/Library.php','profiles/Runs.php','profiles/SelfCheck.php'];
+const LIBRARY_FILES = ['lib/Checks.php','lib/Evidence.php','lib/Facts.php','profiles/Library.php','profiles/Runs.php','profiles/SelfCheck.php'];
 
 function localFile(string $name): ?string
 {

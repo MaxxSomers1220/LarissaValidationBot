@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule;
 
-require_once __DIR__.'/Facts.php';
+require_once __DIR__.'/Evidence.php';
 
 /**
  * Each definition is [category, title, objective, method, expectation, limitation].
@@ -10,7 +10,7 @@ require_once __DIR__.'/Facts.php';
  */
 final class Checks
 {
-    public const LIBRARY = '1.2.0';
+    public const LIBRARY = '1.2.1';
     public const STATUSES = ['Pass', 'Warning', 'Fail', 'Not Verified', 'Error', 'Not Applicable'];
     public const DEFINITIONS = [
         'ENV-01' => ['Environment', 'REDCap release', 'Read the release and compare only when a local target is set.',
@@ -35,10 +35,13 @@ final class Checks
     public const MANUAL = [
         'API access' => 'Verify separately with approved credentials and a synthetic project.',
         'Email delivery' => 'Confirm delivery to an approved test mailbox using the local test procedure.',
-        'Scheduled jobs' => 'Review recent execution and failures in the REDCap administrative tools.',
         'File storage' => 'Use an approved synthetic file to verify upload and retrieval separately.',
         'Survey workflow' => 'Use a dedicated test project to confirm survey behavior.',
         'Authentication and SSO' => 'Confirm the configured method, login and logout with designated test accounts.'
+    ];
+    public const DOCUMENTARY = [
+        'Scheduled jobs' => 'Review recent execution and failures in the REDCap administrative tools.',
+        'Recovery testing' => 'Review the latest authorized recovery exercise record under local procedures. Larissa does not access backups.'
     ];
 
     public static function release(): string { return Facts::release(); }

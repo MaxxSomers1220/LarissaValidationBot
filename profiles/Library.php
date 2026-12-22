@@ -1,10 +1,10 @@
 <?php
 namespace RigbysCloud\LarissaExternalModule\Profiles;
 
-use RigbysCloud\LarissaExternalModule\Facts;
-require_once __DIR__.'/../lib/Facts.php';
+use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
+require_once __DIR__.'/../lib/Evidence.php';
 
-const VERSION = '0.3.4';
+const VERSION = '0.3.5';
 
 function environment(\RigbysCloud\LarissaExternalModule\LarissaExternalModule $module): array
 {
@@ -86,7 +86,7 @@ function execute(array $env,string $id,bool $mock): array
     foreach (['redcap','php'] as $key) {
         if (!preg_match('/^\d+(?:\.\d+){1,3}$/D',$env[$key]??'')) $env[$key]=null;
     }
-    $run=['environment'=>$mock?'Mock':'REDCap','redcap'=>$env['redcap']??'Unknown','executed'=>gmdate('c'),'library'=>VERSION,
+    $run=['environment'=>$mock?'Mock':'REDCap','redcap'=>$env['redcap']??'Unavailable','executed'=>gmdate('c'),'library'=>VERSION,
         'site'=>$env['site']??Facts::UNLABELLED,'target'=>$env['target']??Facts::NO_TARGET,
         'required_extensions'=>implode(', ',$env['required']??[])?:'None',
         'notice'=>'Automated findings only. No formal validation approval.','results'=>[]];
@@ -108,12 +108,11 @@ function execute(array $env,string $id,bool $mock): array
             str_starts_with($key,'INI-')=>'php.'.$input,
             default=>$scoped_id
         };
-        $assessment=match(true) {
-            $key==='ENV-01' && $run['target']===Facts::NO_TARGET=>'Detection only',
-            $expected==='No site requirement'=>'Observation',
-            default=>'Verification'
-        };
-        $run['results'][]=['id'=>$key]+compact('scoped_id','fact','assessment')+compact('name','category','description','objective','method','expected','actual','status','timestamp','duration_ms','evidence','limitations');
+        $assessment=Evidence::assessment($scoped_id,$run['target'],$expected,$evaluate===null);
+        $display_status=Evidence::displayStatus($status,$assessment);
+        $run['results'][]=['id'=>$key]+compact('scoped_id','fact','assessment','display_status')
+            +Evidence::classification($scoped_id,$assessment)
+            +compact('name','category','description','objective','method','expected','actual','status','timestamp','duration_ms','evidence','limitations');
     }
     return $run;
 }

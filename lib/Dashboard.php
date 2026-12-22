@@ -20,9 +20,7 @@ final class Dashboard
 
     private static function displayStatus(array $run, string $id): string
     {
-        $status=$run['results'][$id]['status'];
-        if ($id==='ENV-01' && $run['target']===Facts::NO_TARGET && $status==='Pass') return 'Observed';
-        return $status;
+        return Evidence::displayStatus($run['results'][$id]['status'], Evidence::reviewAssessment($run, $id));
     }
 
     private static function counter(array $run): string
@@ -84,6 +82,7 @@ final class Dashboard
     {
         $h = [Report::class,'h'];
         $older = $run['id'] !== $state['previous'];
+        $doc = Report::metadata($run);
         $diff = Review::differences($run, $ctx, $state['now']);
         $title = $diff ? 'Historical evidence' : ($older ? 'Earlier run' : 'Latest run');
         $out = '<section class="lr-snapshot"><div class="lr-line"><h3>' . $title . ' · ' . $h(self::runLabel($run))
@@ -92,7 +91,9 @@ final class Dashboard
             . ' · PHP ' . $h($run['php']) . ' · Larissa ' . $h($run['module']) . ' · Library ' . $h($run['library']) . '</p>'
             . '<p class="lr-meta">' . ($run['log_id'] ? 'Module log #' . $run['log_id']
                 . ($run['actor'] !== '' ? ' · Run by ' . $h($run['actor']) : ' · Operator unavailable') : 'Legacy run · No operator recorded')
-            . ' · Site ' . $h($run['site']) . ' · Run ID ' . $h($run['id']) . '</p>';
+            . ' · Site ' . $h($run['site']) . ' · Run ID ' . $h($run['id']) . '</p>'
+            . '<p class="lr-meta">' . $h($doc['document_id']) . ' · Revision ' . $doc['document_revision']
+            . ' · ' . $h($doc['document_status']) . '</p>';
         if ($diff) { $out .= '<p class="lr-diff">These results belong to an earlier or unconfirmed environment. ' . $h(implode(' · ', $diff)) . '</p>'; }
         if ($older || $diff) { $out .= '<p class="lr-meta">Run buttons use the current server. Exports preserve the selected evidence.</p>'; }
         if ($run['changed']) { $out .= '<p class="lr-meta">Changed since previous checks · ' . $h(implode(', ', $run['changed'])) . '</p>'; }
@@ -115,8 +116,10 @@ final class Dashboard
         foreach ($defs as $id=>$def) {
             [$category, $name, $objective, $method, $expected, $limit] = $def;
             $r = $run['results'][$id] ?? null;
+            $class = Evidence::classification('review/'.$id, Evidence::assessment('review/'.$id, $r ? $run['target'] : $ctx['target'], $expected));
             $out .= '<div class="lr-row"><details><summary>' . $h($name) . '</summary><div class="lr-detail">'
                 . '<p class="lr-meta">' . $h('review/'.$id . ' · ' . $category) . '</p><p>' . $h($objective) . '</p>'
+                . '<p>' . $h($class['verification_method']) . ' · Mapping key ' . $h($class['requirement_key']) . '</p>'
                 . '<p><b>Method</b> ' . $h($method) . '</p><p><b>Expected</b> ' . $h($expected) . '</p>'
                 . ($r ? '<p><b>Observed</b> ' . $h($r['actual']) . '</p><p class="lr-meta">' . $h(Report::stamp($r['at'])) . ' · ' . $r['us'] . ' µs</p>' : '')
                 . '<p><b>Limit</b> ' . $h($limit) . '</p></div></details>'
@@ -173,9 +176,13 @@ final class Dashboard
             . self::overview($ctx, $state);
         if ($selected) { $out .= self::snapshot($selected, $ctx, $state, $urls, $hidden); }
         $out .= self::rows($selected, $ctx, $state) . self::history($urls['dashboard'], $runs, $ctx, $state, $selected);
-        $out .= '<details class="lr-more"><summary>Services requiring separate verification</summary><dl>';
-        foreach (Checks::MANUAL as $title=>$action) { $out .= '<dt>' . $h($title) . '</dt><dd>' . $h($action) . '</dd>'; }
-        return $out . '</dl></details><p class="lr-footer">No project records are accessed. New runs are stored in the REDCap module log. '
+        $out .= '<details class="lr-more"><summary>Services requiring separate verification</summary>';
+        foreach ([Evidence::MANUAL=>Checks::MANUAL, Evidence::DOCUMENTARY=>Checks::DOCUMENTARY] as $method=>$items) {
+            $out .= '<h4>' . $h($method) . '</h4><dl>';
+            foreach ($items as $title=>$action) { $out .= '<dt>' . $h($title) . '</dt><dd>' . $h($action) . '</dd>'; }
+            $out .= '</dl>';
+        }
+        return $out . '</details><p class="lr-footer">No project records are accessed. New runs are stored in the REDCap module log. '
             . Report::NOTICE . '</p></section>';
     }
 }

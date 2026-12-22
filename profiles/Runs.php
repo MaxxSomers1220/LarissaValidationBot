@@ -4,7 +4,7 @@ require_once __DIR__.'/Library.php';
 require_once __DIR__.'/SelfCheck.php';
 require_once __DIR__.'/Report.php';
 
-use RigbysCloud\LarissaExternalModule\Facts;
+use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 
 const PROFILES=['quick'=>'Quick health','all'=>'Full verification','before'=>'Pre-upgrade','after'=>'Post-upgrade','security'=>'Security review','install'=>'Installation qualification','operational'=>'Operational qualification'];
 
@@ -31,7 +31,7 @@ function change(array $row,?array $prior): string
     if ($row['expected']!==$prior['expected']) return 'Policy changed';
     if ($a!==$b) {
         $rank=['Pass'=>0,'Warning'=>1,'Fail'=>2];
-        if ($b==='Not Applicable' && ($row['assessment']??'')==='Observation') return 'Now observed';
+        if (displayStatus($row)==='Observed') return 'Now observed';
         if (!isset($rank[$b])) return 'Unavailable';
         if (!isset($rank[$a])) return 'Now verified';
         return $rank[$a]<$rank[$b]?'Regression':'Improvement';
@@ -58,6 +58,10 @@ function snapshot(array $env,string $profile,bool $mock,?array $base): array
     unset($r);
     $run['run_id']=bin2hex(random_bytes(12));
     $run['profile']=$profile==='self'?'Self-verification':(PROFILES[$profile]??$profile);
+    // Keep the entry class and library versions distinct in case of a partial deployment.
+    $moduleVersion=isset($env['host']) ? $env['host']::VERSION : VERSION;
+    $run+=Evidence::document($profile==='self'?'self':'profile', $run['run_id'], $run['site'],
+        gmdate('Y-m-d\TH:i:s\Z',strtotime($run['executed'])), $run['redcap'], $moduleVersion, $run['library'], $run['profile']);
     $run['scenario']=$mock?$env['scenario']:'Live';
     $run['baseline']=$base['run_id']??'None';
     $run['outside_scope']=implode(', ',array_diff(array_keys($old),array_column($run['results'],'id')))?:'None';
@@ -72,8 +76,8 @@ function digest(array $run): string
 }
 
 // Bump the affected revision when evaluator behavior changes without a metadata change.
-const CHECK_REVISIONS = ['ENV-01'=>2, 'ENV-02'=>2, 'ENV-03'=>2, 'ENV-05'=>2, 'CFG-01'=>2, 'CFG-02'=>2, 'SEC-02'=>2, 'SEC-03'=>2,
-    'LAR-003'=>2,'LAR-004'=>2,'LAR-006'=>2];
+const CHECK_REVISIONS = ['ENV-01'=>2, 'ENV-02'=>3, 'ENV-03'=>2, 'ENV-05'=>2, 'CFG-01'=>2, 'CFG-02'=>2, 'SEC-01'=>2, 'SEC-02'=>2, 'SEC-03'=>2,
+    'LAR-003'=>3,'LAR-004'=>3,'LAR-006'=>3];
 
 function revision(string $id): int
 {

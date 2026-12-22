@@ -158,7 +158,9 @@ final class History
         }
         if (!self::validRun($run)) { throw new \RuntimeException('Invalid result.'); }
         $summary = [];
-        foreach ($run['results'] as $id=>$r) { $summary[] = $id . '=' . $r['status']; }
+        foreach ($run['results'] as $id=>$r) {
+            $summary[] = $id . '=' . Evidence::displayStatus($r['status'], Evidence::reviewAssessment($run, $id));
+        }
         $payload = json_encode($run, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         if (strlen($payload) > 60000) { throw new \RuntimeException('Evidence is too large.'); }
         $log = $this->module->log(self::EVENT, [

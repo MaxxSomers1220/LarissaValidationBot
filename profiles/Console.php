@@ -1,5 +1,6 @@
 <?php
 namespace RigbysCloud\LarissaExternalModule\Profiles;
+use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 require_once __DIR__.'/Store.php';
 require_once __DIR__.'/Report.php';
 
@@ -142,6 +143,9 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 <?php endif ?>
 <?php if ($run): ?>
 <h2><?=$label($run)?></h2>
+<?php if (isset($run['document_id'])): ?>
+<p><?=escape($run['document_id'])?> · Revision <?=escape($run['document_revision'])?> · <?=escape($run['document_status'])?></p>
+<?php endif ?>
 <p>Release target · <?=escape($run['target']??'Not recorded')?> · Required extensions · <?=escape($run['required_extensions']??'Not recorded')?></p>
 Library <?=escape($run['library'])?> · REDCap <?=escape($run['redcap'])?> · Run <?=escape($run['run_id'])?> · Baseline <?=escape($run['baseline'])?>
 <nav><?php foreach (['In scope'=>count($results),'Passed'=>$counts['Pass']??0,'Observed'=>$counts['Observed']??0,'Review'=>array_sum(array_intersect_key($counts,array_flip(['Warning','Fail','Error']))),'Unverified'=>$counts['Not Verified']??0,'Regressions'=>$changes['Regression']??0] as $title=>$n): ?>
@@ -169,8 +173,10 @@ $diff=$row['comparison']??'';
 if ($action==='filter'&&!in_array($post['filter']??'',['Everything',$category,$status,$diff],true)) continue; ?>
 <article><details><summary><?=escape($name)?></summary>
 <?=escape("profile/$key · $category")?>
-<?php foreach ($row??compact('objective','method','expected','limit') as $field=>$value): ?>
-<div><b><?=escape(ucfirst($field))?></b> &nbsp; <?=escape($value)?></div>
+<?php $details=$row??(compact('objective','method','expected','limit')
+    + Evidence::classification('profile/'.$key,Evidence::assessment('profile/'.$key,$env['target']??Facts::NO_TARGET,$expected,$evaluate===null)));
+foreach ($details as $field=>$value): if (in_array($field,['display_status','status'],true)) continue; ?>
+<div><b><?=escape(ucfirst(str_replace('_',' ',$field)))?></b> &nbsp; <?=escape($value)?></div>
 <?php endforeach ?></details>
 <?php if ($diff && $diff!=='No baseline'): ?><span data-s="<?=escape($diff)?>"><?=escape($diff)?></span><?php endif ?>
 <?php if ($row): ?><span><?=escape($row['actual'])?></span><?php endif ?>

@@ -16,6 +16,14 @@ $bad=fixture('Failed upgrade');
 $pre=snapshot($good,'before',true,null);
 $post=snapshot($bad,'after',true,$pre);
 check(count($post['results'])===32);
+$byId=array_column($pre['results'],null,'id');
+foreach (['ENV-01','ENV-02','SEC-01'] as $id) {
+    check($byId[$id]['status']==='Pass' && displayStatus($byId[$id])==='Observed');
+    check($byId[$id]['verification_method']==='Automated observation');
+}
+$unavailable=snapshot(['auth'=>null]+$good,'SEC-01',true,null);
+check(displayStatus($unavailable['results'][0])==='Not Verified');
+check(snapshot($good,'SEC-01',true,$unavailable)['results'][0]['comparison']==='Now observed');
 check(array_count_values(array_column($post['results'],'comparison'))['Regression']===3);
 check($post['results'][0]['comparison']==='Changed');
 check(array_count_values(array_column($pre['results'],'status'))===['Pass'=>18,'Not Applicable'=>10,'Not Verified'=>4]);
