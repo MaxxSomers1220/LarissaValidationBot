@@ -7,26 +7,24 @@ final class Review
 {
     public const FIELDS = [
         'redcap'=>'REDCap', 'php'=>'PHP', 'module'=>'Larissa', 'library'=>'Check library',
-        'target'=>'Expected release', 'days'=>'Review interval (days)'
+        'site'=>'Environment', 'target'=>'Expected release', 'days'=>'Review interval (days)'
     ];
 
     public static function version($v): bool
     {
-        return is_string($v) && preg_match('/^\d{1,3}\.\d{1,3}\.\d{1,4}$/D', $v) === 1;
+        return Facts::version($v);
     }
 
     public static function context(LarissaExternalModule $m): array
     {
-        $target = $m->getSystemSetting('larissa-target-release');
+        $policy = Facts::policy($m);
         $days = $m->getSystemSetting('larissa-review-days');
-        if (is_string($target)) { $target = trim($target); }
-        if ($target === null || $target === '' || $target === false) { $target = LarissaExternalModule::TARGET; }
         if ($days === null || $days === '' || $days === false) { $days = '0'; }
-        if (!self::version($target) || !in_array($days, ['0','7','30','90',0,7,30,90], true)) {
+        if (!in_array($days, ['0','7','30','90',0,7,30,90], true)) {
             throw new \UnexpectedValueException('Invalid Larissa configuration.');
         }
         return ['redcap'=>Checks::release(), 'php'=>Checks::phpRelease(), 'module'=>LarissaExternalModule::VERSION,
-            'library'=>Checks::LIBRARY, 'target'=>$target, 'days'=>(int)$days];
+            'library'=>Checks::LIBRARY, 'days'=>(int)$days] + $policy;
     }
 
     public static function signature(array $current): string
@@ -81,7 +79,7 @@ final class Review
         }
         if ($current['redcap'] === 'Unavailable') {
             $add('Confirm the running REDCap release. The version is unavailable.');
-        } elseif ($current['target'] !== $current['redcap']) {
+        } elseif ($current['target'] !== Facts::NO_TARGET && $current['target'] !== $current['redcap']) {
             $add('Confirm the installed release and the expected version in Larissa settings before relying on the results.');
         }
         if (!$full) {

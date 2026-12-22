@@ -44,7 +44,7 @@ final class Controller
         }
         $ctx = Review::context($this->module);
         $runs = $this->history->load();
-        if ($this->history->offline) { return ['ok'=>false, 'status'=>503]; }
+        if ($this->history->offline || $this->history->incomplete) { return ['ok'=>false, 'status'=>503]; }
         if (($params['larissa_previous'] ?? null) !== ($runs[0]['id'] ?? 'empty')
             || ($params['larissa_context'] ?? null) !== Review::signature($ctx)) {
             return ['ok'=>false, 'status'=>409];
@@ -107,7 +107,7 @@ final class Controller
         $state = Review::assess($runs, $context, $now, $this->history->incomplete);
         $state['older'] = $older;
         $state['more'] = $this->history->more ? $this->history->cursor : null;
-        $state['offline'] = $this->history->offline;
+        $state['offline'] = $this->history->offline || $this->history->incomplete;
         $state['previous'] = $runs[0]['id'] ?? 'empty';
         $state['now'] = $now;
         echo Dashboard::render($urls, $token, $name, $context, $list, $selected, $state);
@@ -132,7 +132,11 @@ final class Controller
                 self::problem(403, 'Unable to initialize the protected form.'); return;
             }
             require_once __DIR__.'/../profiles/Console.php';
-            Profiles\dashboard(Profiles\environment($this->module), false, new Profiles\LogRepository($this->module),
+            try { $environment = Profiles\environment($this->module); }
+            catch (\UnexpectedValueException) {
+                self::problem(422, 'Check Larissa labels, version, service and extension settings in Control Center.'); return;
+            }
+            Profiles\dashboard($environment, false, new Profiles\LogRepository($this->module),
                 $token, $this->url('profiles.php'), $this->url('dashboard.php'));
             return;
         }
@@ -146,7 +150,7 @@ final class Controller
         }
         try { $context = Review::context($this->module); }
         catch (\UnexpectedValueException $e) {
-            self::problem(422, 'Check the expected REDCap version and review interval in the Larissa system settings.'); return;
+            self::problem(422, 'Check the site labels, release target and review interval in the Larissa system settings.'); return;
         }
         if ($page === 'dashboard') { $this->dashboard($context); return; }
 

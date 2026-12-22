@@ -32,7 +32,8 @@
         {
             "key": "larissa-target-release",
             "type": "text",
-            "name": "Expected REDCap version (for example 17.3.34). Leave blank for 17.3.34. Use three numeric parts."
+            "name": "Expected REDCap release (optional). Leave blank to detect the version only. Enter three numeric parts to compare with a local target.",
+            "super-users-only": true
         },
         {
             "key": "larissa-review-days",
@@ -54,6 +55,97 @@
                 {
                     "name": "90 days",
                     "value": "90"
+                }
+            ],
+            "super-users-only": true
+        },
+        {
+            "key": "larissa-environment",
+            "type": "dropdown",
+            "name": "Environment label for evidence (optional)",
+            "choices": [
+                {
+                    "name": "Unspecified",
+                    "value": ""
+                },
+                {
+                    "name": "DEV",
+                    "value": "DEV"
+                },
+                {
+                    "name": "TEST",
+                    "value": "TEST"
+                },
+                {
+                    "name": "UAT",
+                    "value": "UAT"
+                },
+                {
+                    "name": "STAGING",
+                    "value": "STAGING"
+                },
+                {
+                    "name": "PROD",
+                    "value": "PROD"
+                }
+            ],
+            "super-users-only": true
+        },
+        {
+            "key": "larissa-site-code",
+            "type": "text",
+            "name": "Optional non-sensitive instance alias shown in reports. Start with a letter and use up to 24 letters, numbers, underscores or hyphens. Never enter a hostname, account or secret.",
+            "super-users-only": true
+        },
+        {
+            "key": "larissa-required-extensions",
+            "type": "text",
+            "name": "Required PHP extensions in profiles (optional, comma-separated). Choose from mysqli, openssl, curl, mbstring, json, xml, zip, fileinfo, gd, sodium, intl. Others are observations only.",
+            "super-users-only": true
+        },
+        {
+            "key": "larissa-manifest-sha256",
+            "type": "text",
+            "name": "Optional trusted SHA-256 for manifest.json. Use 64 hex digits from an independently verified receipt, not the ZIP hash. A server pin cannot be overridden.",
+            "super-users-only": true
+        },
+        {
+            "key": "larissa-api-policy",
+            "type": "dropdown",
+            "super-users-only": true,
+            "name": "Expected API configuration in profiles (optional). This only evaluates the reported flag and never changes REDCap.",
+            "choices": [
+                {
+                    "name": "Observe only",
+                    "value": ""
+                },
+                {
+                    "name": "Enabled",
+                    "value": "Enabled"
+                },
+                {
+                    "name": "Disabled",
+                    "value": "Disabled"
+                }
+            ]
+        },
+        {
+            "key": "larissa-survey-policy",
+            "type": "dropdown",
+            "super-users-only": true,
+            "name": "Expected survey configuration in profiles (optional). This only evaluates the reported flag and never changes REDCap.",
+            "choices": [
+                {
+                    "name": "Observe only",
+                    "value": ""
+                },
+                {
+                    "name": "Enabled",
+                    "value": "Enabled"
+                },
+                {
+                    "name": "Disabled",
+                    "value": "Disabled"
                 }
             ]
         }

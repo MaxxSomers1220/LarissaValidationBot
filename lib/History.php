@@ -27,7 +27,8 @@ final class History
             || !is_int($run['started'] ?? null) || $run['started'] < 0
             || !Review::version($run['module'] ?? null) || !Review::version($run['library'] ?? null)
             || (!Review::version($run['redcap'] ?? null) && ($run['redcap'] ?? '') !== 'Unavailable')
-            || !Review::version($run['php'] ?? null) || !Review::version($run['target'] ?? null)
+            || !Review::version($run['php'] ?? null) || !Facts::validSite($run['site'] ?? null)
+            || (!Review::version($run['target'] ?? null) && !(($run['schema']??null)===3 && ($run['target']??null)===Facts::NO_TARGET))
             || !is_int($run['days'] ?? null) || $run['days'] < 0 || $run['days'] > 3650
             || !is_array($run['definitions'] ?? null) || !is_array($run['results'] ?? null)
             || array_keys($run['definitions']) !== array_keys($run['results'])
@@ -64,6 +65,7 @@ final class History
                     $this->incomplete = true; continue;
                 }
                 $row['schema'] = 1;
+                $row['site'] = Facts::UNLABELLED;
                 $row['definitions'] = array_intersect_key(Legacy::DEFINITIONS, $row['results']);
                 $row['target'] = '17.3.34';
                 $row['days'] = 0;
@@ -84,7 +86,8 @@ final class History
             $json = $row['lr_evidence'] ?? null;
             if (!is_string($json) || strlen($json) > 60000) { throw new \UnexpectedValueException(); }
             $run = json_decode($json, true, 14, JSON_THROW_ON_ERROR);
-            if (($run['schema'] ?? 0) !== 2 || !self::validRun($run)
+            if (($run['schema'] ?? 0) === 2) { $run['site'] = Facts::UNLABELLED; }
+            if (!in_array($run['schema'] ?? 0,[2,3],true) || !self::validRun($run)
                 || $run['id'] !== ($row['lr_run'] ?? '') || (int)($row['log_id'] ?? 0) < 1) {
                 throw new \UnexpectedValueException();
             }
@@ -143,6 +146,7 @@ final class History
         if ($this->offline) { throw new \RuntimeException('Log unavailable.'); }
         foreach ($run['results'] as $id=>$r) {
             foreach ($previous as $prev) {
+                if ($run['site']!==$prev['site']) continue;
                 $old = $prev['results'][$id] ?? null;
                 if (!$old) { continue; }
                 if ($old['status'] !== $r['status'] || $old['actual'] !== $r['actual']

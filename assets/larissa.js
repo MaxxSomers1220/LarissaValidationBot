@@ -60,7 +60,7 @@
                 return;
             }
             const status = reply && reply.status;
-            if (status === 422) return recovery('Check the REDCap target and review interval in Larissa settings.', false);
+            if (status === 422) return recovery('Check the site labels, REDCap target and review interval in Larissa settings.', false);
             if (status === 429) return recovery('Wait five seconds between runs.', false);
             if (status === 409) return recovery('The environment, settings or history changed.', false);
             if (status === 403) return recovery('Access denied. Reopen Larissa in Control Center.', false);

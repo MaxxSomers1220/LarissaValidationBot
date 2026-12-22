@@ -17,7 +17,7 @@ FILES = (
     "config.json", "LarissaExternalModule.php", "README.md",
     "dashboard.php", "run.php", "export.php",
     "assets/larissa.css", "assets/larissa.js",
-    "lib/Checks.php", "lib/Controller.php", "lib/Dashboard.php",
+    "lib/Facts.php", "lib/Checks.php", "lib/Controller.php", "lib/Dashboard.php",
     "lib/History.php", "lib/Legacy.php", "lib/Report.php", "lib/Review.php",
 )
 

@@ -12,7 +12,8 @@ namespace RigbysCloud\LarissaExternalModule {
         echo "\n## $name\n\n| ID | Check | Method | Expectation | Limitation |\n|---|---|---|---|---|\n";
         foreach ($rows as $id=>$r) {
             $i=count($r)===6?3:4;
-            echo '| '.implode(' | ',[$id,$r[1],$r[$i],$r[$i+1],$r[$i+2]])." |\n";
+            $scope=match ($name) {'Review dashboard'=>'review','Self-verification'=>'self',default=>'profile'};
+            echo '| '.implode(' | ',[$scope.'/'.$id,$r[1],$r[$i],$r[$i+1],$r[$i+2]])." |\n";
         }
     }
 }

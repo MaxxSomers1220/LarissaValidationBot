@@ -4,6 +4,8 @@ require_once __DIR__.'/Library.php';
 require_once __DIR__.'/SelfCheck.php';
 require_once __DIR__.'/Report.php';
 
+use RigbysCloud\LarissaExternalModule\Facts;
+
 const PROFILES=['quick'=>'Quick health','all'=>'Full verification','before'=>'Pre-upgrade','after'=>'Post-upgrade','security'=>'Security review','install'=>'Installation qualification','operational'=>'Operational qualification'];
 
 function scope(string $profile): array
@@ -25,8 +27,11 @@ function change(array $row,?array $prior): string
     if (!$prior) return 'New in scope';
     $a=$prior['status'];
     $b=$row['status'];
+    if ($a!==$b && in_array($b,['Not Verified','Error'],true)) return 'Unavailable';
+    if ($row['expected']!==$prior['expected']) return 'Policy changed';
     if ($a!==$b) {
         $rank=['Pass'=>0,'Warning'=>1,'Fail'=>2];
+        if ($b==='Not Applicable' && ($row['assessment']??'')==='Observation') return 'Now observed';
         if (!isset($rank[$b])) return 'Unavailable';
         if (!isset($rank[$a])) return 'Now verified';
         return $rank[$a]<$rank[$b]?'Regression':'Improvement';
@@ -37,7 +42,7 @@ function change(array $row,?array $prior): string
 
 function snapshot(array $env,string $profile,bool $mock,?array $base): array
 {
-    if (($profile==='after' && !$base) || ($base && !compatible($base,$mock,$profile==='after'))) {
+    if (($profile==='after' && !$base) || ($base && !compatible($base,$mock,$profile==='after',$env['site']??Facts::UNLABELLED))) {
         throw new \InvalidArgumentException();
     }
     $run=execute($env,$profile,$mock);
@@ -46,7 +51,8 @@ function snapshot(array $env,string $profile,bool $mock,?array $base): array
     foreach ($run['results'] as &$r) {
         $r['revision']=revision($r['id']);
         $prior=$old[$r['id']]??null;
-        $r['previous']=$prior?$prior['status'].' · '.$prior['actual']:'—';
+        $r['previous']=$prior?displayStatus($prior).' · '.$prior['actual']:'—';
+        $r['previous_expected']=$prior['expected']??'—';
         $r['comparison']=$base?change($r,$prior):'No baseline';
     }
     unset($r);
@@ -66,11 +72,12 @@ function digest(array $run): string
 }
 
 // Bump the affected revision when evaluator behavior changes without a metadata change.
-const CHECK_REVISIONS = [];
+const CHECK_REVISIONS = ['ENV-01'=>2, 'ENV-02'=>2, 'ENV-03'=>2, 'ENV-05'=>2, 'CFG-01'=>2, 'CFG-02'=>2, 'SEC-02'=>2, 'SEC-03'=>2,
+    'LAR-003'=>2,'LAR-004'=>2,'LAR-006'=>2];
 
 function revision(string $id): int
 {
-    return CHECK_REVISIONS[$id] ?? 1;
+    return CHECK_REVISIONS[$id] ?? (str_starts_with($id,'EXT-') || str_starts_with($id,'INI-') ? 2 : 1);
 }
 
 function libraryFingerprint(): string
@@ -83,8 +90,9 @@ function libraryFingerprint(): string
     return hash('sha256',json_encode($definitions,JSON_THROW_ON_ERROR));
 }
 
-function compatible(array $run,bool $mock,bool $full=false): bool
+function compatible(array $run,bool $mock,bool $full=false,?string $site=null): bool
 {
+    if ($site!==null && ($run['site']??null)!==$site) return false;
     if (($run['environment']??null)!==($mock?'Mock':'REDCap') ||
         ($run['library_fingerprint']??null)!==libraryFingerprint()) return false;
     $checks=library();

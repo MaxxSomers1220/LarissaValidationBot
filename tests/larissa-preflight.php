@@ -1,8 +1,9 @@
 <?php
 /**
- * Offline package check for the administrator-only Larissa pilot on REDCap 17.3.34.
+ * Offline package check for the administrator-only Larissa pilot.
  * Run OUTSIDE the web root, with the same PHP version as the test web server.
- * php larissa-preflight.php /staging/larissa_v0.3.3
+ * php larissa-preflight.php /staging/larissa_v0.3.4 [REDCAP_VERSION]
+ * Supply the installed x.y.z release only when known. This does not set policy.
  *
  * Reads local files only. Never includes, executes or modifies the module.
  * 0 = no automated findings, 1 = manual review, 2 = stop or incomplete check.
@@ -15,7 +16,6 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 if (PHP_VERSION_ID < 80000 || !function_exists('token_get_all')) {
     fwrite(STDERR, "Requires PHP CLI 8+ with tokenizer.\n"); exit(2);
 }
-const RC_TARGET = '17.3.34';
 const MAX_SIZE = 4194304;
 $stops = $reviews = $parsed = $visited = 0;
 function flagIssue(string $message, bool $stop = true): void {
@@ -46,16 +46,21 @@ function sourceText(string $file, string $relative): ?string {
     return $data;
 }
 $arg = $argv[1] ?? '';
-if ($argc !== 2 || $arg === '' || str_contains($arg, '://') ||
+$redcapVersion = $argv[2] ?? null;
+if ($argc < 2 || $argc > 3 || $arg === '' || str_contains($arg, '://') ||
+    ($redcapVersion !== null && !preg_match('/^[0-9]{1,3}[.][0-9]{1,3}[.][0-9]{1,4}$/D', $redcapVersion)) ||
     is_link(rtrim($arg, '/\\')) || !($root = realpath($arg)) || !is_dir($root) ||
     $root === dirname($root)) {
-    fwrite(STDERR, "Usage: php larissa-preflight.php /staging/larissa_v0.3.3\nSupply one local extracted module folder.\n");
+    fwrite(STDERR, "Run php larissa-preflight.php /staging/larissa_v0.3.4 [REDCAP_VERSION]\nSupply one local extracted module folder and optionally the installed x.y.z version.\n");
     exit(2);
 }
 $folder = basename($root);
-echo "Larissa pilot check | REDCap ", RC_TARGET, " | PHP CLI ", PHP_VERSION, "\nFolder ", label($folder), "\n";
+echo "Larissa pilot check | REDCap ", $redcapVersion ?? 'unknown', " | PHP CLI ", PHP_VERSION, "\nFolder ", label($folder), "\n";
+if ($redcapVersion === null) {
+    echo "[SKIPPED] REDCap version comparison. Check the installed version against config.json before activation.\n";
+}
 if (!preg_match('/^.+_v[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$/D', $folder)) {
-    flagIssue('Use a versioned folder such as larissa_v0.3.3 immediately under modules/.');
+    flagIssue('Use a versioned folder such as larissa_v0.3.4 immediately under modules/.');
 }
 if (str_starts_with(__FILE__, $root.DIRECTORY_SEPARATOR)) {
     flagIssue('Move this checker outside the module and the web root.');
@@ -86,13 +91,13 @@ else {
 }
 $compat = $cfg->compatibility ?? new stdClass();
 if (!is_object($compat)) { flagIssue('Expected a compatibility object.'); }
-else foreach (['redcap'=>RC_TARGET,'php'=>PHP_VERSION] as $what=>$version) {
+else foreach (['redcap'=>$redcapVersion,'php'=>PHP_VERSION] as $what=>$version) {
     foreach (['min'=>'<','max'=>'>'] as $side=>$op) {
         $key = "$what-version-$side";
         $bound = $compat->$key ?? '';
         if ($bound === '') { continue; }
         if (!is_string($bound) || !preg_match('/^\\d+([.]\\d+){1,2}$/D',$bound)) { flagIssue("Review compatibility.$key.",false); }
-        elseif (version_compare($version,$bound,$op)) { flagIssue("$what $version falls outside compatibility.$key ($bound)."); }
+        elseif ($version !== null && version_compare($version,$bound,$op)) { flagIssue("$what $version falls outside compatibility.$key ($bound)."); }
     }
 }
 // These are local pilot restrictions. REDCap itself permits broader use cases.

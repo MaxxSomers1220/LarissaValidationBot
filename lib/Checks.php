@@ -2,17 +2,19 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule;
 
+require_once __DIR__.'/Facts.php';
+
 /**
  * Each definition is [category, title, objective, method, expectation, limitation].
  * Keep semantics stable within a library version. Never load definitions from a request.
  */
 final class Checks
 {
-    public const LIBRARY = '1.1.0';
+    public const LIBRARY = '1.2.0';
     public const STATUSES = ['Pass', 'Warning', 'Fail', 'Not Verified', 'Error', 'Not Applicable'];
     public const DEFINITIONS = [
-        'ENV-01' => ['Environment', 'REDCap release', 'Confirm the intended test build.',
-            'Read the REDCAP_VERSION constant.', '17.3.34', 'A version match does not establish patch status or approval.'],
+        'ENV-01' => ['Environment', 'REDCap release', 'Read the release and compare only when a local target is set.',
+            'Read the REDCAP_VERSION constant.', 'Readable release or configured target', 'A version match does not establish patch status or approval.'],
         'ENV-02' => ['Environment', 'PHP runtime', 'Identify the PHP version serving this request.',
             'Compare PHP_VERSION_ID with the module minimum.', 'PHP 8.0 or later', 'This is only the Larissa minimum. Check the REDCap and vendor support policies separately.'],
         'ENV-03' => ['Environment', 'Time zone', 'Identify the time zone used by PHP.',
@@ -39,35 +41,14 @@ final class Checks
         'Authentication and SSO' => 'Confirm the configured method, login and logout with designated test accounts.'
     ];
 
-    public static function release(): string
-    {
-        $v = defined('REDCAP_VERSION') ? constant('REDCAP_VERSION') : null;
-        return is_string($v) && preg_match('/^\d{1,3}\.\d{1,3}\.\d{1,4}$/D', $v) ? $v : 'Unavailable';
-    }
-
-    public static function phpRelease(): string
-    {
-        return PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '.' . PHP_RELEASE_VERSION;
-    }
-
-    private static function setting(string $key, bool $wanted): array
-    {
-        $value = ini_get($key);
-        if ($value === false) { return ['Not Verified', 'Setting unavailable']; }
-        $v = strtolower(trim($value));
-        if (in_array($v, ['1', 'true', 'yes', 'on', 'stdout', 'stderr'], true)) { $on = true; }
-        elseif (in_array($v, ['', '0', 'false', 'no', 'off', 'none'], true)) { $on = false; }
-        else { return ['Not Verified', 'Unrecognized setting']; }
-        return [$on === $wanted ? 'Pass' : 'Warning', $on ? 'Enabled' : 'Disabled'];
-    }
+    public static function release(): string { return Facts::release(); }
+    public static function phpRelease(): string { return Facts::phpRelease(); }
 
     private static function observe(LarissaExternalModule $module, string $id, string $target): array
     {
         switch ($id) {
             case 'ENV-01':
-                $v = self::release();
-                if ($v === 'Unavailable') { return ['Not Verified', $v]; }
-                return [$v === $target ? 'Pass' : 'Warning', $v];
+                return Facts::releaseResult(self::release(),$target);
             case 'ENV-02':
                 return [PHP_VERSION_ID >= 80000 ? 'Pass' : 'Fail', self::phpRelease()];
             case 'ENV-03':
@@ -81,19 +62,11 @@ final class Checks
                 return $module->getModuleDirectoryName() === 'larissa_v' . LarissaExternalModule::VERSION
                     ? ['Pass', 'larissa_v' . LarissaExternalModule::VERSION] : ['Warning', 'Unexpected folder name'];
             case 'DB-01':
-                $result = $module->query('SELECT 1 AS probe', []);
-                $row = $result->fetch_assoc();
-                if (!is_array($row) || !in_array($row['probe'] ?? null, [1, '1'], true)) {
-                    return ['Fail', 'Unexpected query result'];
-                }
-                return ['Pass', 'Returned 1'];
-            case 'WEB-01':
-                $flag = $_SERVER['HTTPS'] ?? null;
-                return is_string($flag) && in_array(strtolower($flag), ['on', '1', 'true'], true)
-                    ? ['Pass', 'PHP reports HTTPS'] : ['Not Verified', 'No positive HTTPS signal at PHP'];
-            case 'WEB-02': return self::setting('session.cookie_secure', true);
-            case 'WEB-03': return self::setting('session.cookie_httponly', true);
-            case 'WEB-04': return self::setting('display_errors', false);
+                return Facts::probe($module) ? ['Pass','Returned 1'] : ['Fail','Unexpected query result'];
+            case 'WEB-01': return Facts::https($_SERVER['HTTPS'] ?? null);
+            case 'WEB-02': return Facts::flag(Facts::iniFlag('session.cookie_secure'));
+            case 'WEB-03': return Facts::flag(Facts::iniFlag('session.cookie_httponly'));
+            case 'WEB-04': return Facts::flag(Facts::iniFlag('display_errors'), false);
         }
         throw new \LogicException('Unknown check.');
     }
@@ -104,13 +77,13 @@ final class Checks
             throw new \InvalidArgumentException('Unknown selection.');
         }
         $run = [
-            'schema' => 2, 'id' => bin2hex(random_bytes(12)), 'started' => time(),
+            'schema' => 3, 'id' => bin2hex(random_bytes(12)), 'started' => time(),
             'results' => [], 'definitions'=>[], 'changed'=>[]
         ] + $context;
         $ids = $selection === 'all' ? array_keys(self::DEFINITIONS) : [$selection];
         foreach ($ids as $id) {
             $run['definitions'][$id] = self::DEFINITIONS[$id];
-            if ($id === 'ENV-01') { $run['definitions'][$id][4] = $context['target']; }
+            if ($id === 'ENV-01') { $run['definitions'][$id][4] = Facts::versionExpectation($context['target']); }
             $stamp = time();
             $start = hrtime(true);
             try { [$status, $actual] = self::observe($module, $id, $context['target']); }

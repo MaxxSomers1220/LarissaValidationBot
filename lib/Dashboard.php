@@ -6,7 +6,7 @@ final class Dashboard
 {
     private const TONES = [
         'Pass'=>'pass', 'Warning'=>'warn', 'Fail'=>'fail', 'Not Verified'=>'neutral',
-        'Not Applicable'=>'neutral', 'Error'=>'fail', 'Not run'=>'neutral'
+        'Not Applicable'=>'neutral', 'Error'=>'fail', 'Not run'=>'neutral', 'Observed'=>'neutral'
     ];
 
     private static function chip(string $status, int $count = 0): string
@@ -18,11 +18,18 @@ final class Dashboard
         return '<span class="lr-tag lr-' . self::TONES[$status] . '">' . Report::h($display) . '</span>';
     }
 
+    private static function displayStatus(array $run, string $id): string
+    {
+        $status=$run['results'][$id]['status'];
+        if ($id==='ENV-01' && $run['target']===Facts::NO_TARGET && $status==='Pass') return 'Observed';
+        return $status;
+    }
+
     private static function counter(array $run): string
     {
-        $counts = array_count_values(array_column($run['results'], 'status'));
+        $counts = array_count_values(array_map(fn($id)=>self::displayStatus($run,$id),array_keys($run['results'])));
         $text = '';
-        foreach (Checks::STATUSES as $s) { if (isset($counts[$s])) { $text .= self::chip($s, $counts[$s]); } }
+        foreach (array_merge(Checks::STATUSES,['Observed']) as $s) { if (isset($counts[$s])) { $text .= self::chip($s, $counts[$s]); } }
         return $text;
     }
 
@@ -45,17 +52,17 @@ final class Dashboard
         $style = $state['offline'] ? 'lr-stop' : (!$state['tasks'] ? 'lr-good' :
             ($state['title'] === 'First run' ? '' : 'lr-review'));
         $out = '<section class="lr-summary ' . $style . '" aria-label="Current environment">'
-            . '<div class="lr-line"><h3>' . $h($state['title']) . '</h3><span class="lr-meta">Target '
-            . $h($ctx['target']) . ' · ' . ($ctx['days'] ? 'Review every ' . $ctx['days'] . ' days' : 'Review on version change')
+            . '<div class="lr-line"><h3>' . $h($state['title']) . '</h3><span class="lr-meta">Site · '
+            . $h($ctx['site']) . ' · ' . ($ctx['target']===Facts::NO_TARGET ? 'Detection only · No release target' : 'Target '.$h($ctx['target'])) . ' · ' . ($ctx['days'] ? 'Review every ' . $ctx['days'] . ' days' : 'Review on version change')
             . '</span></div>';
         if ($state['offline']) {
-            $out .= '<p role="alert">Native log access is unavailable. Runs are paused. Check the module log and reopen Larissa.</p>';
+            $out .= '<p role="alert">Review history is incomplete or unavailable. Runs are paused. Preserve the module log and investigate before retrying.</p>';
         }
         if ($state['reasons']) { $out .= '<p>' . $h(implode(' · ', $state['reasons'])) . '</p>'; }
         if ($state['full']) {
             $out .= '<p>Last full run · ' . $h(Report::stamp($state['full']['started'])) . '</p>';
         } elseif ($state['title'] === 'First run') {
-            $out .= '<p>Start with REDCap release to check that you are on the intended DEV build.</p>';
+            $out .= '<p>Start with REDCap release. Set a target in Larissa settings only if your site has one.</p>';
         }
         if ($state['tasks']) {
             $out .= '<details class="lr-tasks"' . (count($state['tasks']) < 4 ? ' open' : '') . '><summary>Outstanding tasks ('
@@ -85,7 +92,7 @@ final class Dashboard
             . ' · PHP ' . $h($run['php']) . ' · Larissa ' . $h($run['module']) . ' · Library ' . $h($run['library']) . '</p>'
             . '<p class="lr-meta">' . ($run['log_id'] ? 'Module log #' . $run['log_id']
                 . ($run['actor'] !== '' ? ' · Run by ' . $h($run['actor']) : ' · Operator unavailable') : 'Legacy run · No operator recorded')
-            . ' · Run ID ' . $h($run['id']) . '</p>';
+            . ' · Site ' . $h($run['site']) . ' · Run ID ' . $h($run['id']) . '</p>';
         if ($diff) { $out .= '<p class="lr-diff">These results belong to an earlier or unconfirmed environment. ' . $h(implode(' · ', $diff)) . '</p>'; }
         if ($older || $diff) { $out .= '<p class="lr-meta">Run buttons use the current server. Exports preserve the selected evidence.</p>'; }
         if ($run['changed']) { $out .= '<p class="lr-meta">Changed since previous checks · ' . $h(implode(', ', $run['changed'])) . '</p>'; }
@@ -101,7 +108,7 @@ final class Dashboard
     {
         $h = [Report::class, 'h'];
         $defs = Checks::DEFINITIONS;
-        $defs['ENV-01'][4] = $ctx['target'];
+        $defs['ENV-01'][4] = Facts::versionExpectation($ctx['target']);
         if ($run) { $defs = $run['definitions'] + $defs; }
         $out = '<div class="lr-table"><div class="lr-row lr-labels" aria-hidden="true">'
             . '<span>Check</span><span>Observed in this run</span><span>Result</span><span></span></div>';
@@ -109,12 +116,12 @@ final class Dashboard
             [$category, $name, $objective, $method, $expected, $limit] = $def;
             $r = $run['results'][$id] ?? null;
             $out .= '<div class="lr-row"><details><summary>' . $h($name) . '</summary><div class="lr-detail">'
-                . '<p class="lr-meta">' . $h($id . ' · ' . $category) . '</p><p>' . $h($objective) . '</p>'
+                . '<p class="lr-meta">' . $h('review/'.$id . ' · ' . $category) . '</p><p>' . $h($objective) . '</p>'
                 . '<p><b>Method</b> ' . $h($method) . '</p><p><b>Expected</b> ' . $h($expected) . '</p>'
                 . ($r ? '<p><b>Observed</b> ' . $h($r['actual']) . '</p><p class="lr-meta">' . $h(Report::stamp($r['at'])) . ' · ' . $r['us'] . ' µs</p>' : '')
                 . '<p><b>Limit</b> ' . $h($limit) . '</p></div></details>'
                 . '<span class="lr-value">' . $h($r['actual'] ?? '—') . '</span>'
-                . '<div>' . self::chip($r['status'] ?? 'Not run') . '</div>'
+                . '<div>' . self::chip($r ? self::displayStatus($run,$id) : 'Not run') . '</div>'
                 . (isset(Checks::DEFINITIONS[$id]) ? self::button($id, Checks::DEFINITIONS[$id][1], $state['offline']) : '<span>Retired</span>') . '</div>';
         }
         return $out . '</div>';
@@ -131,7 +138,7 @@ final class Dashboard
             $diff = Review::differences($run, $ctx, $state['now']);
             $out .= '<div class="lr-line lr-history"><div><a' . (($selected['id'] ?? '') === $run['id'] ? ' aria-current="page"' : '')
                 . ' href="' . $h($url) . '">' . $h(Report::stamp($run['started']) . ' · ' . self::runLabel($run)) . '</a>'
-                . '<p class="lr-meta">REDCap ' . $h($run['redcap']) . ' · Larissa ' . $h($run['module'])
+                . '<p class="lr-meta">' . $h($run['site']) . ' · REDCap ' . $h($run['redcap']) . ' · Larissa ' . $h($run['module'])
                 . ($diff ? ' · Historical evidence' : '') . '</p></div><div class="lr-tags">' . self::counter($run) . '</div></div>';
         }
         $out .= '<div class="lr-line">';
@@ -159,7 +166,7 @@ final class Dashboard
             . ($state['offline'] ? ' disabled' : '') . '>Run all ' . count(Checks::DEFINITIONS) . ' checks</button></form></div>'
             . '<div id="lr-feedback" role="status" tabindex="-1" hidden></div>'
             . '<div class="lr-help"><details><summary>Quick guide</summary><div class="lr-guide">'
-            . '<div><strong>1. Confirm the build</strong><p>Run REDCap release. Compare the result with your DEV change record.</p></div>'
+            . '<div><strong>1. Confirm the build</strong><p>Run REDCap release. Compare the result with your local change record.</p></div>'
             . '<div><strong>2. Run the full set</strong><p>Choose Run all. Expand a check to see its method, expectation and limits.</p></div>'
             . '<div><strong>3. Review and export</strong><p>Follow open tasks. Open Run history to export an earlier snapshot. Repeat the full set after a version change.</p></div>'
             . '</div><p>All run buttons check the current server. Wait five seconds between runs. Exports use only the selected snapshot.</p></details></div>'

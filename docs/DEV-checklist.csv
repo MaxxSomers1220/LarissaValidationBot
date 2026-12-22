@@ -1,0 +1,13 @@
+ID,Area,DEV procedure,Expected outcome,Status,Observation (sanitized),Local evidence reference
+DEV-01,Compatibility,"Record installed REDCap, PHP and framework versions. Check the DEV modules folder.","REDCap 17.3.5+, framework 17, host-supported PHP 8.0+. No production overlap.",Not Verified,,
+DEV-02,Deployment,Extract larissa_v0.3.4.zip. Check file nesting and run REDCap Module Security Scanning.,One versioned folder. No unresolved blocking findings.,Not Verified,,
+DEV-03,Access,Open Larissa from Control Center with a DEV super user. Use an ordinary test account to check saved links.,"Administrator can open both views. Ordinary users cannot view, execute or export. No automatic run.",Not Verified,,
+DEV-04,Defaults,Use blank local settings on a new instance and run REDCap release.,Readable version appears as Observed. No release mismatch warning for an unset target.,Not Verified,,
+DEV-05,Settings,Set DEV and a non-sensitive alias. Enter the locally approved version if applicable. Reload Larissa.,Current site and explicit target shown. Prior results retain original labels and expectations.,Not Verified,,
+DEV-06,Integrity,Select Verify Larissa. Check LAR-004 and LAR-006 against the optional independent manifest reference.,No reference yields Not Verified when files agree. A mismatch is a stop for investigation.,Not Verified,,
+DEV-07,Evidence,Wait ten seconds and repeat Verify Larissa.,LAR-008 verifies the first run. Empty or missing history cannot pass.,Not Verified,,
+DEV-08,Review,Run the nine checks once. Compare log receipt and displayed run ID.,One run in the module log. No project data read or modified by Larissa.,Not Verified,,
+DEV-09,Baseline,Run Pre-upgrade and save the ID. Compare HTTPS and version in both views.,Consistent readings. Optional extensions and service flags are observed unless required. Unavailable signals remain unverified.,Not Verified,,
+DEV-10,Comparison,Wait ten seconds and use Find run to load the baseline. Choose Post-upgrade on an unchanged host.,Matching full baseline selectable. No unexplained regressions.,Not Verified,,
+DEV-11,Download,"Inspect JSON, CSV and printable HTML for the same profile.","Run IDs, labels, expectations and observations agree. No credentials, raw host configuration or research data.",Not Verified,,
+DEV-12,Rollback,Export evidence before a DEV-only version switch. Verify recovery of the earlier version and return to 0.3.4.,Previous settings and logs available according to local retention. Recheck reference digest after every switch.,Not Verified,,

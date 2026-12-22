@@ -6,15 +6,28 @@ function escape($s): string
     return htmlspecialchars((string)$s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 }
 
+function displayStatus(array $row): string
+{
+    $label=$row['assessment']??'Verification';
+    if (($label==='Observation' && $row['status']==='Not Applicable') ||
+        ($label==='Detection only' && $row['status']==='Pass')) return 'Observed';
+    return $row['status'];
+}
+
 function report(array $run,string $format): string
 {
-    if ($format==='json') return json_encode($run,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR);
+    if ($format==='json') return json_encode($run,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
     $rows=$run['results'];
     unset($run['results']);
     if ($format==='csv') {
         $stream=fopen('php://temp','w+');
         fputcsv($stream,array_keys($run+$rows[0]),',','"','');
-        foreach ($rows as $row) fputcsv($stream,$run+$row,',','"','');
+        foreach ($rows as $row) {
+            $cells=array_map(static function($v) {
+                return preg_match('/^(?:[\t\r\n]|\s*[=+@-])/',(string)$v) ? "'".$v : $v;
+            },$run+$row);
+            fputcsv($stream,$cells,',','"','');
+        }
         rewind($stream);
         return stream_get_contents($stream);
     }
@@ -27,19 +40,19 @@ function report(array $run,string $format): string
     <header>RIGBY’S CLOUD &nbsp; / &nbsp; LARISSA<h1>Verification report</h1>'.
     escape($run['environment'].' · '.$run['scenario'].' · '.$run['profile'].' · '.$run['executed']).'</header>';
     $html.='<h2>Summary</h2>';
-    foreach (array_count_values(array_column($rows,'status')) as $status=>$n) $html.=escape("$status ($n)").' &nbsp; ';
-    $html.='<p>Read-only observations at execution time. Review warnings against local policy. Deferred services are outside automated coverage.</p>';
+    foreach (array_count_values(array_map(fn($r)=>displayStatus($r),$rows)) as $status=>$n) $html.=escape("$status ($n)").' &nbsp; ';
+    $html.='<p>Read-only observations at execution time. Observed means no site requirement was set. Review warnings against local policy. Deferred services are outside automated coverage.</p>';
     foreach ($run as $key=>$value) $html.='<div><b>'.escape(ucfirst(str_replace('_',' ',$key))).'</b>'.escape($value).'</div>';
     $html.='<h2>Findings and changes</h2><table><tr><th>Check</th><th>Previous</th><th>Current</th><th>Comparison</th></tr>';
     foreach ($rows as $r) {
-        if ($r['status']==='Pass' && in_array($r['comparison'],['No baseline','Unchanged'])) continue;
+        if (in_array(displayStatus($r),['Pass','Observed'],true) && in_array($r['comparison'],['No baseline','Unchanged'])) continue;
         $html.='<tr>';
-        foreach ([$r['name'],$r['previous'],$r['status'].' · '.$r['actual'],$r['comparison']] as $cell) $html.='<td>'.escape($cell).'</td>';
+        foreach ([$r['name'],$r['previous'],displayStatus($r).' · '.$r['actual'],$r['comparison']] as $cell) $html.='<td>'.escape($cell).'</td>';
         $html.='</tr>';
     }
     $html.='</table><h2>Manual review</h2><p>Record exceptions, independent service checks and follow-up actions.</p><hr><br><hr><article><h2>Evidence by check</h2>';
     foreach ($rows as $row) {
-        $html.='<section><h3>'.escape($row['id'].' · '.$row['name'].' · '.$row['status']).'</h3>';
+        $html.='<section><h3>'.escape(($row['scoped_id']??$row['id']).' · '.$row['name'].' · '.displayStatus($row)).'</h3>';
         foreach ($row as $key=>$value) $html.='<div><b>'.escape(ucfirst($key)).'</b>'.escape($value).'</div>';
         $html.='</section>';
     }

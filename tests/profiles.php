@@ -18,7 +18,7 @@ $post=snapshot($bad,'after',true,$pre);
 check(count($post['results'])===32);
 check(array_count_values(array_column($post['results'],'comparison'))['Regression']===3);
 check($post['results'][0]['comparison']==='Changed');
-check(array_count_values(array_column($pre['results'],'status'))===['Pass'=>28,'Not Verified'=>4]);
+check(array_count_values(array_column($pre['results'],'status'))===['Pass'=>18,'Not Applicable'=>10,'Not Verified'=>4]);
 foreach (PROFILES as $profile=>$_) check(count(scope($profile))>0);
 check(count(scope('security'))===10);
 check(snapshot(fixture('Misconfigured'),'SEC-02',true,$pre)['results'][0]['comparison']==='Regression');

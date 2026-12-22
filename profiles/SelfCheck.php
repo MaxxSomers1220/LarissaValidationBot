@@ -6,39 +6,83 @@ use RigbysCloud\LarissaExternalModule\LarissaExternalModule as Module;
 // Never take a path from a request or manifest.
 const RELEASE_FILES = [
     'config.json','LarissaExternalModule.php','README.md','dashboard.php','run.php','export.php',
-    'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Controller.php','lib/Dashboard.php',
+    'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/Dashboard.php',
     'lib/History.php','lib/Legacy.php','lib/Report.php','lib/Review.php','profiles.php',
     'profiles/Console.php','profiles/Library.php','profiles/Report.php','profiles/Runs.php',
     'profiles/Store.php','profiles/SelfCheck.php'
 ];
 
+const LIBRARY_FILES = ['lib/Checks.php','lib/Facts.php','profiles/Library.php','profiles/Runs.php','profiles/SelfCheck.php'];
+
 function localFile(string $name): ?string
 {
     if (!in_array($name,RELEASE_FILES,true) && $name!=='manifest.json') return null;
-    $path=dirname(__DIR__).'/'.$name;
-    if (realpath($path)!==$path || !is_file($path)) return null;
+    // The manifest always uses slashes. Resolve each component using the host's separator.
+    $path=realpath(dirname(__DIR__));
+    if ($path===false) return null;
+    foreach (explode('/',$name) as $part) {
+        $path.=DIRECTORY_SEPARATOR.$part;
+        clearstatcache(true,$path);
+        if (@is_link($path) || @realpath($path)!==$path) return null;
+    }
+    if (!is_file($path)) return null;
     $bytes=@file_get_contents($path,false,null,0,524289);
     return is_string($bytes) && strlen($bytes)<=524288 ? $bytes : null;
 }
 
-function integrity(array $names,bool $complete): array
+/** Missing values are optional. A supplied malformed value must never silently select another source. */
+function readPin($value): ?string
 {
+    if ($value===null || $value===false || $value==='') return null;
+    if (!is_string($value) || !preg_match('/\A[a-fA-F0-9]{64}\z/',trim($value," \t\r\n"))) {
+        throw new \UnexpectedValueException();
+    }
+    return strtolower(trim($value," \t\r\n"));
+}
+
+function integrity(array $names,bool $complete,?Module $host=null): array
+{
+    $scope=$complete?RELEASE_FILES:LIBRARY_FILES;
+    if (count($names)!==count($scope) || array_diff($scope,$names)) return ['Fail','Unexpected verification scope'];
+    try {
+        $server=readPin(getenv('LARISSA_MANIFEST_SHA256'));
+    } catch (\UnexpectedValueException) {
+        return ['Fail','Malformed server digest'];
+    } catch (\Throwable) {
+        return ['Not Verified','Server digest configuration unavailable'];
+    }
+    try {
+        $value=$host?->getSystemSetting('larissa-manifest-sha256');
+    } catch (\Throwable) {
+        return ['Not Verified','Module digest configuration unavailable'];
+    }
+    try {
+        $local=readPin($value);
+    } catch (\UnexpectedValueException) {
+        return ['Fail','Malformed module setting digest'];
+    }
+    if ($server!==null && $local!==null && !hash_equals($server,$local)) {
+        return ['Fail','Server and module setting digests conflict'];
+    }
+    $pin=$server??$local;
+    $source=$server!==null ? ($local!==null?'server and module setting':'server') : 'module setting';
     $raw=localFile('manifest.json');
-    if ($raw===null) return ['Not Verified','Manifest missing or unreadable'];
+    if ($raw===null) return [$pin===null?'Not Verified':'Fail','Manifest missing or unreadable'];
     $manifest=json_decode($raw,true);
     if (($manifest['version']??null)!==VERSION || !is_array($manifest['files']??null) ||
         count($manifest['files'])!==count(RELEASE_FILES) || array_diff(RELEASE_FILES,array_keys($manifest['files']))) {
         return ['Fail','Invalid release manifest'];
     }
-    $pin=getenv('LARISSA_MANIFEST_SHA256');
-    if ($pin && !hash_equals($pin,hash('sha256',$raw))) return ['Fail','Manifest differs from trusted digest'];
-    foreach ($names as $name) {
+    foreach ($manifest['files'] as $hash) {
+        if (!is_string($hash) || !preg_match('/\A[a-f0-9]{64}\z/',$hash)) return ['Fail','Invalid release file digest'];
+    }
+    if ($pin!==null && !hash_equals($pin,hash('sha256',$raw))) return ['Fail','Manifest differs from '.$source.' digest'];
+    foreach ($scope as $name) {
         $bytes=localFile($name);
         if ($bytes===null || hash('sha256',$bytes)!==$manifest['files'][$name]) return ['Fail','Mismatch in '.$name];
     }
-    if (!$pin) return ['Not Verified','Bundled hashes agree. Independent digest absent'];
-    if (!$complete && count(library())!==32) return ['Fail','Unexpected profile catalogue size'];
-    return ['Pass',count($names).' files match pinned manifest'];
+    if ($pin===null) return ['Not Verified','Bundled hashes agree. Independent digest absent'];
+    return ['Pass',count($scope).' files match manifest pinned by '.$source];
 }
 
 function selfChecks(array $env,bool $mock): array
@@ -64,7 +108,7 @@ function selfChecks(array $env,bool $mock): array
                 foreach (RELEASE_FILES as $name) if (!localFile($name)) return ['Fail','Missing or unreadable '.$name];
                 return ['Pass',count(RELEASE_FILES).' payload files readable'];
             }],
-        ['Release integrity','Compare SHA-256 with pinned manifest','All listed files match','Trust depends on independently managed pin',fn()=>integrity(RELEASE_FILES,true)],
+        ['Release integrity','Compare SHA-256 with pinned manifest','All listed files match','Trust depends on an independently supplied digest and authorized settings access',fn()=>integrity(RELEASE_FILES,true,$host)],
         ['Configuration','Read module metadata','Expected namespace, framework, dashboard and protected routes','Static checks only',
             function() use ($test) {
                 $cfg=json_decode(localFile('config.json')??'',true);
@@ -73,8 +117,8 @@ function selfChecks(array $env,bool $mock): array
                     && !array_intersect(['no-auth-pages','no-auth-ajax-actions','no-csrf-pages'],array_keys($cfg));
                 return $test($valid,'Expected metadata present','Review config.json');
             }],
-        ['Check library integrity','Verify definition and comparison sources','Pinned sources and 32 profile definitions','Does not prove check correctness',
-            fn()=>integrity(['lib/Checks.php','profiles/Library.php','profiles/Runs.php','profiles/SelfCheck.php'],false)],
+        ['Check library integrity','Verify definition, observation and comparison sources','All library sources match pinned manifest','Does not prove check correctness',
+            fn()=>integrity(LIBRARY_FILES,false,$host)],
         ['Evidence access','Read current profile repository','Successful history query','If storage fails the page returns 503 before execution',
             fn()=>['Pass',count($runs).' previous snapshots loaded']],
         ['Historical checksums','Recompute profile digests','All loaded digests agree','Recent window only. No deletion detection',

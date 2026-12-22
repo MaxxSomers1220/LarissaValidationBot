@@ -6,7 +6,7 @@ namespace ExternalModules {
     abstract class AbstractExternalModule
     {
         public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.3.3', $token = 'fixture-only-form-token';
+        public string $db = 'ok', $folder = 'larissa_v0.3.4', $token = 'fixture-only-form-token';
         public int $queries = 0, $reads = 0, $writes = 0;
         public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
         public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }
@@ -47,7 +47,7 @@ namespace ExternalModules {
                 if (str_contains($sql,'AND lr_run = ?')) { return $row['lr_run'] === $params[1]; }
                 return true;
             });
-            return new class(array_slice($rows,0,str_ends_with($sql,'LIMIT 1') ? 1 : 26)) {
+            return new class(array_slice($rows,0,(int)substr($sql,strrpos($sql,' ')+1))) {
                 public function __construct(private array $rows) {}
                 public function fetch_assoc(){ return array_shift($this->rows); }
             };
@@ -65,9 +65,11 @@ namespace ExternalModules {
 }
 namespace {
     use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, History, Report, Checks, Review};
-    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.3';
+    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.4';
     if (!is_file($root.'/config.json')) { fwrite(STDERR, "Pass the path to the extracted module as the first argument.\n"); exit(2); }
-    if (($argv[2] ?? '') !== 'unknown') { define('REDCAP_VERSION', ($argv[2] ?? '') === 'drift' ? '17.3.35' : '17.3.34'); }
+    if (($argv[2] ?? '') !== 'unknown') {
+        define('REDCAP_VERSION',match($argv[2]??''){'drift'=>'17.3.35','minimum'=>'17.3.5','other'=>'18.1.2',default=>'17.3.34'});
+    }
     date_default_timezone_set('America/New_York');
     require_once $root.'/LarissaExternalModule.php';
     $n = 0;
@@ -145,7 +147,10 @@ namespace {
     $view=invoke($profiles,'profiles','POST',$params)[1];
     check(str_contains($view,'Regression') && $profiles->writes===2,'post upgrade regression');
     $profiles->logs[0]['lr_evidence']='{}';
-    check(invoke($profiles,'profiles')[0]===503,'reject corrupt evidence');
+    [$code,$intact]=invoke($profiles,'profiles');
+    check($code===200 && str_contains($intact,'Profile runs are paused') && str_contains($intact,'Post-upgrade'),'isolate corrupt evidence');
+    invoke($profiles,'profiles','POST',$params);
+    check($profiles->writes===2,'damaged archive pauses profile writes');
     foreach (['run','export'] as $page) {
         check(invoke($m,$page)[0] === 405,'no GET '.$page);
         check(invoke($m,$page,'POST',[])[0] === 403,'missing token '.$page);
@@ -156,10 +161,10 @@ namespace {
         check(invoke($m,'run','POST',runPost($m,$selection))[0] === 400,'invalid selection');
     }
     check(!$m->queries && !$m->writes,'all rejections precede execution');
-    check($config['auth-ajax-actions'] === ['larissa-run'] && count($config['system-settings']) === 2,'native action and settings');
+    check($config['auth-ajax-actions'] === ['larissa-run'] && count(array_filter($config['system-settings'],fn($s)=>($s['super-users-only']??false)===true)) === 8,'native action and settings');
     check($m->getModuleDirectoryName() === 'larissa_v'.LarissaExternalModule::VERSION,'version');
     $ctx = Review::context($m);
-    check($ctx['target']==='17.3.34' && $ctx['days']===0,'defaults');
+    check($ctx['target']==='Not set' && $ctx['site']==='Unspecified' && $ctx['days']===0,'defaults');
     $payload = runPost($m);
     unset($payload['redcap_csrf_token']);
     $_POST = $_GET = [];
@@ -193,7 +198,7 @@ namespace {
     check(invoke($m,'export','POST',exportPost($m,str_repeat('0',24),'raw'))[0]===400,'unknown format');
     $object = clone $m;
     check($object->redcap_module_ajax('larissa-run',(object)$payload)['ok'],'host passes object payload');
-    $expected = match ($argv[2] ?? '') {'unknown'=>'Not Verified','drift'=>'Warning',default=>'Pass'};
+    $expected = match ($argv[2] ?? '') {'unknown'=>'Not Verified',default=>'Pass'};
     $initial = clone $m;
     [$code,$body] = invoke($initial,'run','POST',runPost($initial,'ENV-01'));
     check($code===303 && $body==='' && !$initial->queries && $initial->writes===1,'form with no history');
@@ -265,7 +270,7 @@ namespace {
         check($code===200 && json_decode($out,true)['evidence_scope']==='Historical evidence','upgrade report '.$field);
     }
     $basis = $full;
-    $basis['redcap'] = $basis['target'] = '17.3.34';
+    $basis['redcap'] = '17.3.34';
     $known = array_replace($ctx,['redcap'=>'17.3.34']);
     foreach ($basis['results'] as $k=>$r) { $basis['results'][$k]['status']='Pass'; }
     $now = time();
@@ -324,6 +329,7 @@ namespace {
     $h=new History($fault);
     check(count($h->load())===1 && $h->incomplete && str_contains(invoke($fault,'dashboard')[1],'could not be read'),'isolate corrupt native log');
 
+    check(invoke($fault,'run','POST',runPost($fault))[0]===503,'stop new runs when current review evidence is damaged');
     $paged = new LarissaExternalModule();
     for ($i=1; $i<=29; ++$i) {
         $row = $m->logs[0];
@@ -370,5 +376,6 @@ namespace {
         }
         putenv('LARISSA_MANIFEST_SHA256');
     }
+    require __DIR__.'/portability.php';
     echo "$n assertions passed\n";
 }
