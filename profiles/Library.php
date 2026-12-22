@@ -1,12 +1,13 @@
 <?php
 namespace RigbysCloud\LarissaExternalModule\Profiles;
 
-const VERSION = '0.3.2';
+const VERSION = '0.3.3';
 
 function environment(\RigbysCloud\LarissaExternalModule\LarissaExternalModule $module): array
 {
     $auth = strtolower((string)($GLOBALS['auth_meth_global'] ?? ''));
     return runtimeFacts()+[
+        'host'=>$module,
         'redcap'=>defined('REDCAP_VERSION') ? REDCAP_VERSION : null,
         'php'=>PHP_VERSION,
         'database'=>fn()=>(string)($module->query('SELECT 1 AS probe', [])->fetch_assoc()['probe'] ?? '') === '1',
@@ -62,8 +63,8 @@ function library(): array
 
 function execute(array $env,string $id,bool $mock): array
 {
-    $checks=library();
-    $scope=scope($id);
+    $checks=$id==='self'?selfChecks($env,$mock):library();
+    $scope=$id==='self'?array_keys($checks):scope($id);
     foreach (['redcap','php'] as $key) {
         if (!preg_match('/^\d+(?:\.\d+){1,3}$/D',$env[$key]??'')) $env[$key]=null;
     }

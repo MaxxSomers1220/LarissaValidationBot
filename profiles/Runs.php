@@ -1,6 +1,8 @@
 <?php
 namespace RigbysCloud\LarissaExternalModule\Profiles;
 require_once __DIR__.'/Library.php';
+require_once __DIR__.'/SelfCheck.php';
+require_once __DIR__.'/Report.php';
 
 const PROFILES=['quick'=>'Quick health','all'=>'Full verification','before'=>'Pre-upgrade','after'=>'Post-upgrade','security'=>'Security review','install'=>'Installation qualification','operational'=>'Operational qualification'];
 
@@ -39,7 +41,7 @@ function snapshot(array $env,string $profile,bool $mock,?array $base): array
         throw new \InvalidArgumentException();
     }
     $run=execute($env,$profile,$mock);
-    $run['library_fingerprint']=libraryFingerprint();
+    $run['library_fingerprint']=$profile==='self'?'self-'.VERSION:libraryFingerprint();
     $old=array_column($base['results']??[],null,'id');
     foreach ($run['results'] as &$r) {
         $r['revision']=revision($r['id']);
@@ -49,7 +51,7 @@ function snapshot(array $env,string $profile,bool $mock,?array $base): array
     }
     unset($r);
     $run['run_id']=bin2hex(random_bytes(12));
-    $run['profile']=PROFILES[$profile]??$profile;
+    $run['profile']=$profile==='self'?'Self-verification':(PROFILES[$profile]??$profile);
     $run['scenario']=$mock?$env['scenario']:'Live';
     $run['baseline']=$base['run_id']??'None';
     $run['outside_scope']=implode(', ',array_diff(array_keys($old),array_column($run['results'],'id')))?:'None';

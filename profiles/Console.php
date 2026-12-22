@@ -25,7 +25,7 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
             foreach ($state['runs']??[] as $saved) {
                 if ($saved['environment']!==($mock?'Mock':'REDCap')) throw new \RuntimeException();
             }
-            if (is_string($action) && ($action==='start'||isset(library()[$action]))) {
+            if (is_string($action) && ($action==='self'||$action==='start'||isset(library()[$action]))) {
                 try {
                     $state=record($state,$env,$action==='start'?$profile:$action,$mock,$reference,$mock?50:25);
                     $selected='';
@@ -90,6 +90,7 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 <p>Larissa <?=VERSION?> · PHP <?=escape(PHP_VERSION)?> · Protected form · <?=$mock?'Simulation':'Administrator check passed'?></p>
 <p>Framework target 17. Confirm the installed version in Control Center. Database access is checked only when selected.</p>
 </details>
+<nav><button name="action" value="self">Verify Larissa</button>10 local checks · independent of the selected baseline</nav>
 <h2>Run verification</h2>
 <p>Post-upgrade requires a complete, compatible baseline. Older runs without a matching library fingerprint remain available for export.</p>
 <nav>
@@ -110,6 +111,14 @@ Library <?=escape($run['library'])?> · REDCap <?=escape($run['redcap'])?> · Ru
 <div class="metric"><strong><?=$n?></strong><?=$title?></div><?php endforeach ?></nav>
 <p><?=escape($run['notice'])?> Baseline checks outside scope · <?=escape($run['outside_scope'])?></p>
 <?php endif ?>
+<?php if ($run && $run['profile']==='Self-verification'): ?>
+<h2>Self-verification evidence</h2>
+<?php foreach ($results as $r): ?>
+<article><details><summary><?=escape($r['id'].' · '.$r['name'])?></summary>
+<?php foreach ($r as $field=>$value): ?><div><b><?=escape($field)?></b> <?=escape($value)?></div><?php endforeach ?>
+</details><span data-s="<?=escape($r['status'])?>"><?=escape($r['status'])?></span></article>
+<?php endforeach ?>
+</form><?php return; endif ?>
 <?php if ($run && !compatible($run,$mock)): ?>
 <p>Historical snapshot. Download the report above for its original check definitions.</p>
 </form><?php return; endif ?>

@@ -1,4 +1,12 @@
-# Larissa · v0.3.2
+# Larissa · v0.3.3
+
+## Verify Larissa before checking REDCap
+
+In Control Center open Larissa → Verification profiles and baselines → **Verify Larissa**. This runs ten local checks covering release identity, host prerequisites, required files, release hashes, configuration, library hashes, profile log access, historical digests, administrator context and report rendering. Expand each result or download the report. This action does not replace a full review or baseline.
+
+Use the separately trusted SHA-256 of manifest.json as the optional PHP worker environment variable LARISSA_MANIFEST_SHA256. Use the second digest from the authenticated release receipt, never the ZIP digest. Update the pin on each node during upgrades and restore the previous pin on rollback. Without it, matching bundled hashes are Not Verified. An unexpected mismatch requires an independent offline check before continuing. The runtime checks fixed files only. The source bundle includes an offline verifier that also rejects unexpected files and symlinks.
+
+The latest 25 profile runs include self-checks. Empty history leaves LAR-008 unverified. Unreadable or corrupt logs block the view before the check can run. The source bundle includes a test catalogue, validation strategy, risk assessment and release checklist under docs/. Live REDCap testing is pending.
 
 Larissa gives REDCap super users nine on-demand environment checks in Control Center. Each run records its own observations, expectations and limitations. The dashboard flags changes that call for a new full run.
 
@@ -22,9 +30,9 @@ The profile SHA-256 detects accidental changes, without proving authorship. Comp
 ## Installation and upgrade
 
 1. Confirm the destination is DEV and its module directory is isolated from production. For a first installation, check that the prefix `larissa` is available. For an upgrade, export any v0.1.0 evidence you need to retain.
-2. Extract the deployment ZIP in staging. Copy the single `larissa_v0.3.2` folder intact to `<redcap-root>/modules/` on all DEV web nodes or their shared module volume. The `modules` and `redcap_v17.3.34` directories sit side by side in the standard layout. If your site uses a custom module location, use that configured location. Verify `modules/larissa_v0.3.2/config.json` with `LarissaExternalModule.php` alongside it. Keep any `larissa_v0.1.0` folder separate for rollback.
+2. Extract the deployment ZIP in staging. Copy the single `larissa_v0.3.3` folder intact to `<redcap-root>/modules/` on all DEV web nodes or their shared module volume. The `modules` and `redcap_v17.3.34` directories sit side by side in the standard layout. If your site uses a custom module location, use that configured location. Verify `modules/larissa_v0.3.3/config.json` with `LarissaExternalModule.php` alongside it. Keep any `larissa_v0.1.0` folder separate for rollback.
 3. Use the site's deployment owner and a group or ACL that allows the web/PHP process to traverse directories and read files. For a new directory on Unix, modes 0750 for directories and 0640 for files work when the service account has group access. The web process needs no write access to the code. Preserve the site's protections against direct web access to module source files.
-4. In **Control Center → External Modules → Manage**, run **Module Security Scanning** and review findings before activation. Enable or switch to Larissa 0.3.2 at the system level only. Leave project and all-project enablement off. The author email is a placeholder for this pilot.
+4. In **Control Center → External Modules → Manage**, run **Module Security Scanning** and review findings before activation. Enable or switch to Larissa 0.3.3 at the system level only. Leave project and all-project enablement off. The author email is a placeholder for this pilot.
 5. Open **Larissa** in Control Center as a super user. The default target is 17.3.34. An optional system setting accepts another three-part numeric version. Choose a review interval of 7, 30 or 90 days to add age-based revalidation. The default leaves age-based reminders off.
 
 For a source checkout, run `python3 tools/package.py` from the repository root to produce the deployment ZIP. Build and test details are in `BUILD.md` in the source repository. Keep the repository checkout, tooling, GitHub source archive, test files and ZIPs outside the web root.

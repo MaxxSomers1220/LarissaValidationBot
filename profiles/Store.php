@@ -12,6 +12,10 @@ function record(array $state,array $env,string $profile,bool $mock,string $refer
     $runs=$state['runs']??[];
     if ($reference!=='' && !isset($runs[$reference])) throw new \InvalidArgumentException();
     if (time()-($state['last']??0)<10) throw new \OverflowException();
+    if ($profile==='self') {
+        $reference='';
+        $env['history']=$runs;
+    }
     $run=snapshot($env,$profile,$mock,$runs[$reference]??null);
     return ['last'=>time(),'runs'=>array_slice([$run['run_id']=>$run]+$runs,0,$limit,true)];
 }

@@ -6,7 +6,7 @@ namespace ExternalModules {
     abstract class AbstractExternalModule
     {
         public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.3.2', $token = 'fixture-only-form-token';
+        public string $db = 'ok', $folder = 'larissa_v0.3.3', $token = 'fixture-only-form-token';
         public int $queries = 0, $reads = 0, $writes = 0;
         public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
         public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }
@@ -65,7 +65,7 @@ namespace ExternalModules {
 }
 namespace {
     use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, History, Report, Checks, Review};
-    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.2';
+    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.3';
     if (!is_file($root.'/config.json')) { fwrite(STDERR, "Pass the path to the extracted module as the first argument.\n"); exit(2); }
     if (($argv[2] ?? '') !== 'unknown') { define('REDCAP_VERSION', ($argv[2] ?? '') === 'drift' ? '17.3.35' : '17.3.34'); }
     date_default_timezone_set('America/New_York');
@@ -350,5 +350,25 @@ namespace {
     $bad['definitions']['UNUSED']=null;
     $fault->logs[0]['lr_evidence']=json_encode($bad);
     check(invoke($fault,'dashboard')[0]===200 && str_contains(invoke($fault,'dashboard')[1],'could not be read'),'isolate extra definitions');
+    // Self-verification uses the same authenticated profile route.
+    $self = new LarissaExternalModule();
+    $selfPost=['action'=>'self','redcap_csrf_token'=>$self->token];
+    [$code,$view]=invoke($self,'profiles','POST',$selfPost);
+    check($code===200 && str_contains($view,'LAR-010') && !$self->queries,'self-check scope');
+    $selfRun=json_decode($self->logs[0]['lr_evidence'],true);
+    $statuses=array_column($selfRun['results'],'status','id');
+    check(count($statuses)===10 && $statuses['LAR-008']==='Not Verified','no initial history');
+    foreach (['001','003','005','007','009','010'] as $id) check($statuses['LAR-'.$id]==='Pass','self '.$id);
+    check($statuses['LAR-002']===($ctx['redcap']==='Unavailable'?'Not Verified':'Pass'),'host requirements');
+    check(!\RigbysCloud\LarissaExternalModule\Profiles\compatible($selfRun,false),'self excluded from baselines');
+    if (is_file($root.'/manifest.json')) {
+        $files=\RigbysCloud\LarissaExternalModule\Profiles\RELEASE_FILES;
+        $pin=hash_file('sha256',$root.'/manifest.json');
+        foreach ([''=>'Not Verified','wrong'=>'Fail',$pin=>'Pass'] as $value=>$expected) {
+            putenv('LARISSA_MANIFEST_SHA256='.$value);
+            check(\RigbysCloud\LarissaExternalModule\Profiles\integrity($files,true)[0]===$expected,'pin '.$expected);
+        }
+        putenv('LARISSA_MANIFEST_SHA256');
+    }
     echo "$n assertions passed\n";
 }

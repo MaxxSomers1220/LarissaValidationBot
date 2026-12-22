@@ -1,7 +1,7 @@
 {
     "name": "Larissa",
     "namespace": "RigbysCloud\\LarissaExternalModule",
-    "description": "Read-only Control Center checks, verification profiles, upgrade comparisons and revalidation reminders. Meet LARISSA, your slightly obsessive REDCap companion, dedicated to Lifecycle Assurance for REDCap Integrity, Security and System Assessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… Let’s Actually Review It before Something Serious Arises. 😉",
+    "description": "Read-only self-verification, Control Center checks, verification profiles, upgrade comparisons and revalidation reminders. Meet LARISSA, your slightly obsessive REDCap companion, dedicated to Lifecycle Assurance for REDCap Integrity, Security and System Assessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… Let’s Actually Review It before Something Serious Arises. 😉",
     "authors": [
         {
             "name": "Rigby's Cloud",

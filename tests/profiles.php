@@ -68,3 +68,10 @@ foreach (['legacy','duplicate','changed','revision','partial'] as $case) {
     rejects(\InvalidArgumentException::class,fn()=>snapshot($bad,'after',true,$other));
 }
 echo "Baseline checks passed\n";
+$diagnostic=selfChecks(['history'=>[$pre]],true);
+check($diagnostic['LAR-008'][7]()[0]==='Pass');
+$pre['redcap']='altered';
+$diagnostic=selfChecks(['history'=>[$pre]],true);
+check($diagnostic['LAR-008'][7]()[0]==='Fail');
+check($diagnostic['LAR-009'][7]()[0]==='Not Verified');
+echo "Self-check history tests passed\n";
