@@ -75,12 +75,12 @@ final class Controller
         if (isset($_GET['larissa_run'])) {
             $id = $_GET['larissa_run'];
             if (!History::validId($id) || !($selected = $this->history->find($runs, $id))) {
-                self::problem(404, 'Run unavailable. Return to Larissa and check the local log retention policy.'); return;
+                self::problem(404, 'Run unavailable. Return to the module and check the local log retention policy.'); return;
             }
         }
         $token = $this->module->getCSRFToken();
         if (!is_string($token) || $token === '') {
-            self::problem(403, 'REDCap did not supply a form token. Reopen Larissa after signing in.'); return;
+            self::problem(403, 'REDCap did not supply a form token. Reopen the module after signing in.'); return;
         }
         $urls = ['profiles'=>$this->url('profiles.php'), 'dashboard'=>$this->url('dashboard.php'), 'run'=>$this->url('run.php'),
             'export'=>$this->url('export.php'), 'css'=>$this->url('assets/larissa.css')];
@@ -125,7 +125,7 @@ final class Controller
             if ($method === 'POST' && (!is_string($_POST['redcap_csrf_token'] ?? null)
                 || trim($_POST['redcap_csrf_token']) === ''
                 || in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site','same-site'], true))) {
-                self::problem(403, 'Reopen Larissa from Control Center.'); return;
+                self::problem(403, 'Reopen the module from Control Center.'); return;
             }
             $token = $this->module->getCSRFToken();
             if (!is_string($token) || $token === '' || headers_sent()) {
@@ -134,23 +134,23 @@ final class Controller
             require_once __DIR__.'/../profiles/Console.php';
             try { $environment = Profiles\environment($this->module); }
             catch (\UnexpectedValueException) {
-                self::problem(422, 'Check Larissa labels, version, service and extension settings in Control Center.'); return;
+                self::problem(422, 'Check the module labels, version, service and extension settings in Control Center.'); return;
             }
             Profiles\dashboard($environment, false, new Profiles\LogRepository($this->module),
                 $token, $this->url('profiles.php'), $this->url('dashboard.php'));
             return;
         }
         if (!in_array($page, ['dashboard','run','export'], true)) {
-            self::problem(404, 'Unknown Larissa page.'); return;
+            self::problem(404, 'Unknown module page.'); return;
         }
         $method = $page === 'dashboard' ? 'GET' : 'POST';
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== $method) {
             if (!headers_sent()) { header('Allow: ' . $method); }
-            self::problem(405, 'Unsupported method. Return to Larissa in Control Center.'); return;
+            self::problem(405, 'Unsupported method. Return to the module in Control Center.'); return;
         }
         try { $context = Review::context($this->module); }
         catch (\UnexpectedValueException $e) {
-            self::problem(422, 'Check the site labels, release target and review interval in the Larissa system settings.'); return;
+            self::problem(422, 'Check the site labels, release target and review interval in the module settings.'); return;
         }
         if ($page === 'dashboard') { $this->dashboard($context); return; }
 
@@ -158,7 +158,7 @@ final class Controller
         $token = $_POST['redcap_csrf_token'] ?? null;
         if (!is_string($token) || trim($token) === '' ||
             in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site','same-site'], true)) {
-            self::problem(403, 'Please reopen Larissa in Control Center and retry.'); return;
+            self::problem(403, 'Please reopen the module in Control Center and retry.'); return;
         }
         if (headers_sent()) { self::problem(500, 'Unexpected page output. No operation was started.'); return; }
         if ($page === 'run') {
@@ -167,9 +167,9 @@ final class Controller
             if (!$reply['ok']) {
                 if ($reply['status'] === 429) { header('Retry-After: ' . History::COOLDOWN); }
                 self::problem($reply['status'], match ($reply['status']) {
-                    409 => 'The environment, settings or history changed. Reopen Larissa before starting a run.',
-                    429 => 'Wait five seconds between runs, then return to Larissa.',
-                    503 => 'Larissa could not confirm the saved evidence. Review the module log before retrying.',
+                    409 => 'The environment, settings or history changed. Reopen the module before starting a run.',
+                    429 => 'Wait five seconds between runs, then return to the module.',
+                    503 => 'The module could not confirm the saved evidence. Review the module log before retrying.',
                     default => 'Select an available check.'
                 });
                 return;

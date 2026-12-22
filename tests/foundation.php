@@ -10,6 +10,9 @@ function checkFoundationReport(string $kind, array $run, callable $export, strin
     $id = $review ? $run['id'] : $run['run_id'];
     $json = json_decode($export('json'), true, 16, JSON_THROW_ON_ERROR);
     $html = $export('html');
+    check(str_contains($html, '<h1>REDCap Validation and Verification</h1>')
+        && str_contains($html, '<title>REDCap Validation and Verification · Report</title>'),
+        "$kind descriptive report title");
     $meta = [
         'document_id'=>'LAR-'.strtoupper($kind).'-'.$id, 'document_revision'=>1, 'document_status'=>'For review',
         'evidence_reference'=>$kind.'/'.$id, 'run_id'=>$id, 'environment_label'=>'DEV', 'instance_alias'=>'Lab_1',

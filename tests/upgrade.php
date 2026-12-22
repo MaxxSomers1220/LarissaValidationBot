@@ -1,6 +1,6 @@
 <?php
 // Run outside the web root. Pipe synthetic log rows between two isolated PHP processes.
-// php tests/upgrade.php capture /path/to/larissa_v0.3.4 | php tests/upgrade.php verify dist/larissa_v0.3.5
+// php tests/upgrade.php capture /path/to/larissa_v0.3.5 | php tests/upgrade.php verify dist/larissa_v0.3.6
 declare(strict_types=1);
 namespace ExternalModules {
     if (PHP_SAPI !== 'cli') exit;
@@ -49,15 +49,18 @@ namespace RigbysCloud\LarissaExternalModule {
     $context = Review::context($host);
     $history = new History($host);
     $profiles = new Profiles\LogRepository($host);
+    $libraries = ['0.3.4'=>'1.2.0', '0.3.5'=>'1.2.1'];
     if ($capture) {
-        expect(LarissaExternalModule::VERSION === '0.3.4', 'Use the original 0.3.4 package for capture');
+        expect(isset($libraries[LarissaExternalModule::VERSION]), 'Capture using an original 0.3.4 or 0.3.5 package');
         $history->save(Checks::execute($host, 'ENV-01', $context), []);
         $profiles->transaction(fn($state) => Profiles\record($state, Profiles\environment($host), 'ENV-01', false, ''));
         echo json_encode($host->logs, JSON_THROW_ON_ERROR);
         exit;
     }
-    expect(version_compare(LarissaExternalModule::VERSION, '0.3.4', '>'), 'Verify using a newer package');
     $original = $host->logs = json_decode(stream_get_contents(STDIN), true, 16, JSON_THROW_ON_ERROR);
+    $log = $original['Larissa verification run'];
+    $source = $log['lr_module'];
+    expect(isset($libraries[$source]) && version_compare(LarissaExternalModule::VERSION, $source, '>'), 'Verify using a newer package');
     $review = $history->load()[0] ?? null;
     $state = $profiles->transaction(fn($state) => $state);
     expect($review && !$history->incomplete && !$state['damaged'] && count($state['runs']) === 1, 'Historical logs unavailable');
@@ -65,19 +68,24 @@ namespace RigbysCloud\LarissaExternalModule {
     $snapshot = json_decode($original['Larissa profile verification']['lr_evidence'], true, 16, JSON_THROW_ON_ERROR);
     expect($profile === $snapshot && Profiles\digest($profile) === $snapshot['sha256'], 'Profile evidence changed');
     $dashboard = json_decode(Report::generate($review, 'json', $context), true, 16, JSON_THROW_ON_ERROR);
-    expect($dashboard['module_version'] === '0.3.4' && $dashboard['library_version'] === '1.2.0'
+    expect($dashboard['module_version'] === $source && $dashboard['library_version'] === $libraries[$source]
+        && $dashboard['run_id'] === $log['lr_run'] && $dashboard['document_id'] === 'LAR-REVIEW-'.$log['lr_run']
         && $dashboard['evidence_scope'] === 'Historical evidence' && $dashboard['expected_redcap'] === '17.3.34',
         'Dashboard attribution or original policy lost');
     $export = json_decode(Profiles\report($profile, 'json'), true, 16, JSON_THROW_ON_ERROR);
-    expect($export['sha256'] === $snapshot['sha256'] && Profiles\digest($export) === $snapshot['sha256'], 'Profile export digest changed');
+    $profileId = $original['Larissa profile verification']['lr_run'];
+    expect($export === $snapshot && $export['run_id'] === $profileId && $export['library'] === $source, 'Profile export changed');
+    // The 0.3.4 profile predates document IDs. Keep its original snapshot intact.
+    $profileRef = $source === '0.3.4' ? $profileId : 'LAR-PROFILE-'.$profileId;
     foreach (['csv','html'] as $format) {
-        foreach ([Report::generate($review, $format, $context), Profiles\report($profile, $format)] as $text) {
-            foreach (['0.3.4','17.3.33','17.3.34','Warning','Trial'] as $needle) {
+        foreach ([$dashboard['document_id']=>Report::generate($review, $format, $context),
+                  $profileRef=>Profiles\report($profile, $format)] as $ref=>$text) {
+            foreach ([$ref,$source,'17.3.33','17.3.34','Warning','Trial'] as $needle) {
                 expect(str_contains($text, $needle), "$format missing original value $needle");
             }
             expect(!str_contains($text, 'synthetic.operator'), 'Log operator in export');
         }
     }
     expect($original === $host->logs, 'Reading or exporting modified the log');
-    echo "0.3.4 dashboard and profile exports preserved on ".LarissaExternalModule::VERSION."\n";
+    echo "$source dashboard and profile exports preserved on ".LarissaExternalModule::VERSION."\n";
 }

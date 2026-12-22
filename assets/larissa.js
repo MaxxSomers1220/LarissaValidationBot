@@ -60,10 +60,10 @@
                 return;
             }
             const status = reply && reply.status;
-            if (status === 422) return recovery('Check the site labels, REDCap target and review interval in Larissa settings.', false);
+            if (status === 422) return recovery('Check the site labels, REDCap target and review interval in the module settings.', false);
             if (status === 429) return recovery('Wait five seconds between runs.', false);
             if (status === 409) return recovery('The environment, settings or history changed.', false);
-            if (status === 403) return recovery('Access denied. Reopen Larissa in Control Center.', false);
+            if (status === 403) return recovery('Access denied. Reopen the module in Control Center.', false);
             if (status === 503) return recovery('Saved evidence could not be confirmed. Check the module log before retrying.', false);
         } catch (_) { /* Avoid displaying raw host exceptions. */ }
         recovery('The server response was unavailable. Check the history before retrying.', true);

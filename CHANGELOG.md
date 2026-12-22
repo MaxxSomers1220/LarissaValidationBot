@@ -1,5 +1,9 @@
 # Release history
 
+## 0.3.6 · Display name update · DEV candidate
+
+The module list, Control Center, verification views and printable reports now use **REDCap Validation and Verification**. The description retains the LARISSA acronym and its expansion. The self-check button is **Verify module**. Existing folder prefixes, identifiers, settings and historical log event names are unchanged. Use the v0.3.6 manifest digest when updating a pinned installation.
+
 ## 0.3.5 · Validation Foundation · DEV candidate
 
 - Added an independent verification methodology, four evidence methods and stable keys for future mapping to local requirements. Each institution retains its own requirements and review records.

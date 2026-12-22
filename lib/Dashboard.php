@@ -60,7 +60,7 @@ final class Dashboard
         if ($state['full']) {
             $out .= '<p>Last full run · ' . $h(Report::stamp($state['full']['started'])) . '</p>';
         } elseif ($state['title'] === 'First run') {
-            $out .= '<p>Start with REDCap release. Set a target in Larissa settings only if your site has one.</p>';
+            $out .= '<p>Start with REDCap release. Set a target in the module settings only if your site has one.</p>';
         }
         if ($state['tasks']) {
             $out .= '<details class="lr-tasks"' . (count($state['tasks']) < 4 ? ' open' : '') . '><summary>Outstanding tasks ('
@@ -88,7 +88,7 @@ final class Dashboard
         $out = '<section class="lr-snapshot"><div class="lr-line"><h3>' . $title . ' · ' . $h(self::runLabel($run))
             . '</h3><div class="lr-tags">' . self::counter($run) . '</div></div>'
             . '<p class="lr-meta">' . $h(Report::stamp($run['started'])) . ' · REDCap ' . $h($run['redcap'])
-            . ' · PHP ' . $h($run['php']) . ' · Larissa ' . $h($run['module']) . ' · Library ' . $h($run['library']) . '</p>'
+            . ' · PHP ' . $h($run['php']) . ' · Module ' . $h($run['module']) . ' · Library ' . $h($run['library']) . '</p>'
             . '<p class="lr-meta">' . ($run['log_id'] ? 'Module log #' . $run['log_id']
                 . ($run['actor'] !== '' ? ' · Run by ' . $h($run['actor']) : ' · Operator unavailable') : 'Legacy run · No operator recorded')
             . ' · Site ' . $h($run['site']) . ' · Run ID ' . $h($run['id']) . '</p>'
@@ -141,7 +141,7 @@ final class Dashboard
             $diff = Review::differences($run, $ctx, $state['now']);
             $out .= '<div class="lr-line lr-history"><div><a' . (($selected['id'] ?? '') === $run['id'] ? ' aria-current="page"' : '')
                 . ' href="' . $h($url) . '">' . $h(Report::stamp($run['started']) . ' · ' . self::runLabel($run)) . '</a>'
-                . '<p class="lr-meta">' . $h($run['site']) . ' · REDCap ' . $h($run['redcap']) . ' · Larissa ' . $h($run['module'])
+                . '<p class="lr-meta">' . $h($run['site']) . ' · REDCap ' . $h($run['redcap']) . ' · Module ' . $h($run['module'])
                 . ($diff ? ' · Historical evidence' : '') . '</p></div><div class="lr-tags">' . self::counter($run) . '</div></div>';
         }
         $out .= '<div class="lr-line">';
@@ -158,9 +158,9 @@ final class Dashboard
         $h = [Report::class,'h'];
         $hidden = '<input type="hidden" name="redcap_csrf_token" value="' . $h($token) . '">';
         $out = '<link rel="stylesheet" href="' . $h($urls['css']) . '">'
-            . '<section class="larissa-panel" id="lr-panel" aria-label="Larissa verification" data-bridge="' . $h($name)
+            . '<section class="larissa-panel" id="lr-panel" aria-labelledby="lr-heading" data-bridge="' . $h($name)
             . '" data-home="' . $h($urls['dashboard']) . '">'
-            . '<div class="lr-head"><div><h2>Larissa</h2><a href="' . $h($urls['profiles']) . '">Verification profiles and baselines →</a><p>REDCap ' . $h($ctx['redcap']) . ' · PHP '
+            . '<div class="lr-head"><div><h2 id="lr-heading">' . $h(Evidence::DISPLAY_NAME) . '</h2><a href="' . $h($urls['profiles']) . '">Verification profiles and baselines →</a><p>REDCap ' . $h($ctx['redcap']) . ' · PHP '
             . $h($ctx['php']) . ' · Pilot ' . $h($ctx['module']) . '</p></div>'
             . '<form method="post" action="' . $h($urls['run']) . '" id="larissa-run-form">' . $hidden
             . '<input type="hidden" name="larissa_previous" value="' . $h($state['previous']) . '">'

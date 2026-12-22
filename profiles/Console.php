@@ -83,13 +83,13 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 #lar{max-width:1080px;margin:32px auto;font:15px/1.55 system-ui;color:#19334a;background:#f2f6f9;padding:3%;border-radius:16px}
 #lar header,#lar article,#lar nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 #lar header{background:#12334d;color:white;padding:28px;border-radius:12px}
-#lar strong{font-size:32px;display:block;color:inherit}
+#lar strong{font-size:clamp(22px,3vw,30px);display:block;color:inherit}
 #lar small{letter-spacing:1.5px;font-weight:bold}
 #lar button,#lar select{background:white;border:1px solid #bcceda;padding:8px 14px;border-radius:7px;color:#174765;cursor:pointer;font:inherit}
 #lar button:hover,#lar header button{background:#08786f;color:white}
 #lar article,#lar nav{padding:16px;background:white;border-bottom:1px solid #dde6ed}
 #lar nav{margin:18px 0;border-radius:10px}
-#lar details,#lar header div{flex:1;min-width:190px}
+#lar details,#lar header div{flex:1;min-width:190px}#lar header div:first-child{flex:3 1 400px}
 #lar summary{cursor:pointer;font-weight:600}
 #lar span{background:#edf2f6;padding:4px 10px;border-radius:15px;font-size:13px}
 #lar [data-s=Pass]{background:#cff4e7;color:#086351}
@@ -107,9 +107,9 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 <?php if (!$mock): ?><a href="<?=escape($home)?>">← Review dashboard and earlier evidence</a><?php endif ?>
 <input type="hidden" name="<?=$mock?'nonce':'redcap_csrf_token'?>" value="<?=escape($token)?>">
 <header><div><small>RIGBY’S CLOUD &nbsp; / &nbsp; <?=$mock?'SIMULATION':'SYSTEM ADMINISTRATION'?></small>
-<strong>Larissa</strong><?=escape($site)?> · REDCap <?=escape($env['redcap']??'Unknown')?> · PHP <?=escape($env['php'])?> · Library <?=VERSION?></div>
+<strong><?=escape(Evidence::DISPLAY_NAME)?></strong><?=escape($site)?> · REDCap <?=escape($env['redcap']??'Unknown')?> · PHP <?=escape($env['php'])?> · Library <?=VERSION?></div>
 <div><?=$mock?'Simulation · 50 runs':'Module log · latest 25 profiles'?> <br>Read-only verification</div></header>
-<details><summary>About Larissa</summary><p>Meet <b>LARISSA</b>, your slightly obsessive REDCap companion, dedicated to <b>L</b>ifecycle <b>A</b>ssurance for <b>R</b>EDCap <b>I</b>ntegrity, <b>S</b>ecurity and <b>S</b>ystem <b>A</b>ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… <b>L</b>et’s <b>A</b>ctually <b>R</b>eview <b>I</b>t before <b>S</b>omething <b>S</b>erious <b>A</b>rises. 😉</p></details>
+<details><summary>About this module</summary><p>Meet <b>LARISSA</b>, your slightly obsessive REDCap companion, dedicated to <b>L</b>ifecycle <b>A</b>ssurance for <b>R</b>EDCap <b>I</b>ntegrity, <b>S</b>ecurity and <b>S</b>ystem <b>A</b>ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… <b>L</b>et’s <b>A</b>ctually <b>R</b>eview <b>I</b>t before <b>S</b>omething <b>S</b>erious <b>A</b>rises. 😉</p></details>
 <p role="status"><?=escape($message)?></p>
 <?php if ($paused): ?>
 <p role="alert"><b>Profile runs are paused.</b> Some evidence failed verification and was excluded. View or export intact runs below. Preserve the module log and ask your administrator to investigate before resuming.</p>
@@ -120,12 +120,12 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 <small>Use an ID from an earlier report. Matching baselines are selected for comparison. The host must still retain the log entry.</small>
 </nav>
 <details><summary>Installation details</summary>
-<p>Larissa <?=VERSION?> · PHP <?=escape(PHP_VERSION)?> · Protected form · <?=$mock?'Simulation':'Administrator check passed'?></p>
+<p>Module <?=VERSION?> · PHP <?=escape(PHP_VERSION)?> · Protected form · <?=$mock?'Simulation':'Administrator check passed'?></p>
 <p>Release target · <?=escape($env['target']??'Not set')?>. Required PHP extensions · <?=escape(implode(', ',$env['required']??[])?:'None')?>.</p>
 <p>API policy · <?=escape($env['services']['api']??'Observe only')?>. Survey policy · <?=escape($env['services']['survey']??'Observe only')?>.</p>
 <p>Framework target 17. Confirm the installed version in Control Center. Database access is checked only when selected.</p>
 </details>
-<nav><button name="action" value="self" <?=$paused?'disabled':''?>>Verify Larissa</button>10 local checks · independent of the selected baseline</nav>
+<nav><button name="action" value="self" <?=$paused?'disabled':''?>>Verify module</button>10 local checks · independent of the selected baseline</nav>
 <h2>Run verification</h2>
 <p>Post-upgrade requires a full baseline with matching library and site labels. Earlier evidence with different labels or library definitions remains available for export.</p>
 <nav>

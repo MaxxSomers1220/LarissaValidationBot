@@ -16,7 +16,7 @@ final class Checks
         'ENV-01' => ['Environment', 'REDCap release', 'Read the release and compare only when a local target is set.',
             'Read the REDCAP_VERSION constant.', 'Readable release or configured target', 'A version match does not establish patch status or approval.'],
         'ENV-02' => ['Environment', 'PHP runtime', 'Identify the PHP version serving this request.',
-            'Compare PHP_VERSION_ID with the module minimum.', 'PHP 8.0 or later', 'This is only the Larissa minimum. Check the REDCap and vendor support policies separately.'],
+            'Compare PHP_VERSION_ID with the module minimum.', 'PHP 8.0 or later', 'This is only the module minimum. Check the REDCap and vendor support policies separately.'],
         'ENV-03' => ['Environment', 'Time zone', 'Identify the time zone used by PHP.',
             'Resolve the active PHP time zone and read the current UTC offset.', 'A resolvable time zone and offset', 'Confirm the zone against local policy. This does not test clock synchronization.'],
         'EM-01' => ['Framework', 'Module identity', 'Confirm the loaded module matches its deployment folder.',
@@ -41,7 +41,7 @@ final class Checks
     ];
     public const DOCUMENTARY = [
         'Scheduled jobs' => 'Review recent execution and failures in the REDCap administrative tools.',
-        'Recovery testing' => 'Review the latest authorized recovery exercise record under local procedures. Larissa does not access backups.'
+        'Recovery testing' => 'Review the latest authorized recovery exercise record under local procedures. The module does not access backups.'
     ];
 
     public static function release(): string { return Facts::release(); }

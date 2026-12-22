@@ -17,7 +17,7 @@ function displayStatus(array $row): string
 function reportFields(array $fields): string
 {
     $labels=['requirement_key'=>'Mapping key','started_utc'=>'Started (UTC)','sha256'=>'Snapshot SHA-256',
-        'target'=>'Target REDCap','library_version'=>'Library version','module_version'=>'Larissa version',
+        'target'=>'Target REDCap','library_version'=>'Library version','module_version'=>'Module version',
         'redcap_version'=>'REDCap version','duration_ms'=>'Duration (ms)','run_id'=>'Run ID'];
     $html='';
     foreach ($fields as $key=>$value) {
@@ -45,13 +45,13 @@ function report(array $run,string $format): string
         return stream_get_contents($stream);
     }
     if ($format!=='html') throw new \InvalidArgumentException('Unsupported format.');
-    $html='<!doctype html><html lang="en"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Larissa · Verification report</title>
+    $html='<!doctype html><html lang="en"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.escape(Evidence::DISPLAY_NAME).' · Report</title>
     <style>body{font:15px/1.5 system-ui;color:#16354b;max-width:960px;margin:4% auto;padding:2%;overflow-wrap:anywhere}
     header{border-top:6px solid #08786f;padding:18px;background:#eef6f7}section,tr{break-inside:avoid}
     h2{color:#08786f}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px;border-bottom:1px solid #ccd9df}
     section{border-top:2px solid #08786f;padding-bottom:14px}b{display:inline-block;min-width:145px}div{overflow-wrap:anywhere}
     @media print{body{font-size:10pt;margin:0}article{break-before:page}}</style></head><body>
-    <header>RIGBY’S CLOUD &nbsp; / &nbsp; LARISSA<h1>Verification report</h1>'.
+    <header>RIGBY’S CLOUD &nbsp; / &nbsp; Verification report<h1>'.escape(Evidence::DISPLAY_NAME).'</h1>'.
     escape($run['environment'].' · '.$run['scenario'].' · '.$run['profile'].' · '.$run['executed']);
     if (isset($run['document_id'])) {
         $html.='<p>'.escape($run['document_id'].' · Revision '.$run['document_revision'].' · '.$run['document_status']).'</p>';

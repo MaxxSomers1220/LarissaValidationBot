@@ -1,6 +1,6 @@
-# Larissa validation methodology
+# REDCap Validation and Verification · Methodology
 
-**v0.3.5 · Validation Foundation · DEV candidate**
+**v0.3.6 · Validation Foundation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -30,7 +30,7 @@ Larissa executes the two automated methods. Deferred service entries indicate th
 
 | Subject | Evidence available | Limits |
 |---|---|---|
-| Larissa itself | **Verify Larissa** examines package consistency, host prerequisites, evidence handling and report generation. | Independently confirm the release digest, host access rules, real downloads and retention. A matching file hash cannot establish correct behavior. |
+| The external module | **Verify module** examines package consistency, host prerequisites, evidence handling and report generation. | Independently confirm the release digest, host access rules, real downloads and retention. A matching file hash cannot establish correct behavior. |
 | The local REDCap installation | The dashboard and profiles examine configuration, runtime signals and a fixed database connectivity probe. | Results describe the request and the responding web node. Check other nodes, upstream TLS, clock accuracy and service behavior separately where relevant. |
 | A study or business process | The site can use synthetic cases and its own workflow records. | Larissa neither opens project data nor runs project tests. A separate test plan must cover applicable permission boundaries, calculations, exports and audit history. |
 

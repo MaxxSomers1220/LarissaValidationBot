@@ -9,7 +9,7 @@ if (!class_exists(\ExternalModules\AbstractExternalModule::class)) {
 
 class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
 {
-    public const VERSION = '0.3.5';
+    public const VERSION = '0.3.6';
 
     public function larissaHasAccess(): bool
     {
@@ -48,14 +48,14 @@ class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
         }
         if (!$this->larissaHasAccess()) {
             if (!headers_sent()) { http_response_code(403); }
-            echo 'Larissa requires an authenticated REDCap super user in Control Center.';
+            echo 'This module requires an authenticated REDCap super user in Control Center.';
             return;
         }
         try {
             $this->larissaController()->handle($page);
         } catch (\Throwable $failure) {
             if (!headers_sent()) { http_response_code(500); }
-            echo 'Larissa could not complete the request. Review module settings and the External Modules log before retrying.';
+            echo 'The module could not complete the request. Review module settings and the External Modules log before retrying.';
         }
     }
 

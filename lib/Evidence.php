@@ -7,6 +7,7 @@ require_once __DIR__.'/Facts.php';
 /** Shared, deterministic report fields. Only use the selected snapshot, never current site settings. */
 final class Evidence
 {
+    public const DISPLAY_NAME = 'REDCap Validation and Verification';
     public const OBSERVATION = 'Automated observation';
     public const VERIFICATION = 'Automated verification';
     public const MANUAL = 'Manual verification';

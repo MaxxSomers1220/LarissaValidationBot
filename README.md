@@ -1,12 +1,12 @@
-# Larissa · v0.3.5 · Validation Foundation
+# REDCap Validation and Verification
 
-**Rigby’s Cloud · Confidence in every deployment**
+**Rigby’s Cloud · v0.3.6 · Confidence in every deployment**
 
 Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**ifecycle **A**ssurance for **R**EDCap **I**ntegrity, **S**ecurity and **S**ystem **A**ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… **L**et’s **A**ctually **R**eview **I**t before **S**omething **S**erious **A**rises. 😉
 
 **DEV candidate for REDCap 17.3.5+, External Module Framework 17 and PHP 8.0+.** These are declared prerequisites. Use the PHP version supported by your REDCap release. No REDCap instance was involved in the offline tests. Run the host security scan and staging checks before relying on findings.
 
-## What Larissa can tell you
+## What the module checks
 
 Larissa is a system-level REDCap External Module. It checks its own installation, records read-only observations about one REDCap instance and compares selected results before and after a change. Everything runs locally. The site decides what needs testing, which evidence is sufficient and whether a change can proceed.
 
@@ -14,10 +14,12 @@ The [validation methodology](docs/methodology.md) explains how to choose tests b
 
 ## Installation
 
+The display name changed in v0.3.6. Keep the existing `larissa` prefix so REDCap can find the same system settings and retained verification logs. The new package has its own manifest digest.
+
 1. Confirm the destination is DEV, isolated from production. Export evidence before switching versions and keep the previous folder for rollback. For a new installation confirm the prefix larissa is available.
-2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.3.5/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
-3. In **Control Center → External Modules → Manage** run Module Security Scanning and review findings before activation. Enable Larissa at system level only. Leave project and all-project enablement off. The author email is a pilot placeholder.
-4. Open **Larissa** as a system administrator. No external service, project, credential, agent, scheduled task, shell access or PHP worker change is required. Administrator actions write only Larissa settings and evidence. The hosting framework may record normal access logs.
+2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.3.6/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
+3. In **Control Center → External Modules → Manage** run Module Security Scanning and review findings before activation. Enable **REDCap Validation and Verification** at system level only. Leave project and all-project enablement off. The author email is a pilot placeholder.
+4. Open **REDCap Validation and Verification** as a system administrator. No external service, project, credential, agent, scheduled task, shell access or PHP worker change is required. Administrator actions write only Larissa settings and evidence. The hosting framework may record normal access logs.
 
 ## Optional settings
 
@@ -34,9 +36,9 @@ All fields can stay blank on first use. Configure through Larissa’s system set
 
 Use a distinct environment and alias before capturing baselines. After cloning a database change these labels before running Larissa. Operators supply these labels. Two copies with identical settings cannot be distinguished. Never enter hostnames, user names, credentials or identifying data.
 
-## Verify Larissa
+## Verify the module
 
-Open **Verification profiles and baselines → Verify Larissa**. This runs ten local checks independent of the dashboard review. A first run without earlier profile evidence normally leaves LAR-008 unverified.
+Open **Verification profiles and baselines → Verify module**. This runs ten local checks independent of the dashboard review. A first run without earlier profile evidence normally leaves LAR-008 unverified.
 
 For integrity checks LAR-004 and LAR-006, compare the receipt against an independently trusted release source. Enter the second digest (manifest.json, 64 hex digits only) in the module setting. The first digest covers the ZIP. The local reference is only as trustworthy as the administrators who can change the module setting. If a site already sets the optional server variable LARISSA_MANIFEST_SHA256, it takes precedence. Conflicting or malformed digests fail. Update pins for upgrades and restore them on rollback. Without a reference, agreeing bundled hashes remain Not Verified. Investigate mismatches independently before continuing. Runtime checks examine fixed paths. The development bundle also contains an offline verifier for extra files and symlinks.
 
@@ -44,7 +46,7 @@ For integrity checks LAR-004 and LAR-006, compare the receipt against an indepen
 
 1. Open **Verification profiles and baselines**. Full verification, Pre-upgrade and Post-upgrade each cover 32 definitions. Four deferred services remain Not Verified. The other four profiles cover smaller subsets. Qualification labels describe scope only.
 2. Run Pre-upgrade and export the run. Keep its 24-character ID. After the ten-second cooldown select Post-upgrade with that full baseline. First compare without changing the host. A changed policy is shown separately from a regression. Previous expectations are preserved.
-3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.3.5. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
+3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.3.6. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
 4. Export JSON, CSV and printable HTML. Retain the evidence before local logs expire or you switch versions.
 5. The separate nine-check dashboard controls review reminders. Profile runs do not complete a dashboard review. If recent evidence fails validation, new runs in the affected view pause. Intact entries can still be exported while available. Preserve the native logs and escalate for review. Never edit historical evidence to bypass a check.
 
@@ -97,7 +99,7 @@ This release lays the groundwork for mapping requirements to evidence. Local req
 
 ## Troubleshooting and rollback
 
-- If Larissa is missing, check folder nesting, case, read permissions, the selected version and framework support. Confirm all DEV nodes have identical files.
+- If the Control Center link is missing, check folder nesting, case, read permissions, the selected version and framework support. Confirm all DEV nodes have identical files.
 - For access or token errors, reopen the dashboard from Control Center in a fresh super-user session. Keep authentication and CSRF protections enabled.
 - If evidence cannot be confirmed, review the native module log before retrying. A write may have succeeded before its confirmation failed. Do not share raw server logs, tokens or private data publicly.
 - To roll back, export needed evidence and switch back to the prior installed version through module management, or disable Larissa. Verify the result on all DEV nodes. Remove only the inactive version's directory if needed. Older versions may not read the new evidence schema. Export first. Follow local retention procedures for stored logs and settings.

@@ -1,27 +1,16 @@
-# Larissa v0.3.5 · Offline verification
+# REDCap Validation and Verification v0.3.6 · Offline verification
 
-**Validation Foundation · DEV candidate · 22 December 2026**
+This display name update was tested with PHP CLI 8.4.28 on Linux using synthetic data and a framework test double. No live REDCap instance was used.
 
-The packaged module was tested on Linux using PHP CLI 8.4.28, with synthetic inputs, a framework test double and a loopback HTTP mock. There was no live REDCap installation, research project, institutional login, production database or external service involved. See BUILD.md in the development archive for reproduction steps.
+- The module listing and Control Center link use the descriptive title. The description keeps LARISSA and its expansion. Only those two display names changed in config.json.
+- Tests checked the dashboard and profile headings, About text, Verify module button, and titles for printed dashboard, profile and self-verification reports.
+- Each of five simulated host scenarios passed 745 assertions. These scenarios cover REDCap 17.3.5, 17.3.34, 17.3.35, 18.1.2 and an unavailable release.
+- The original v0.3.4 and v0.3.5 packages created synthetic logs. Both sets remained readable with the same run references, original targets and saved profile checksums after a simulated upgrade to v0.3.6.
+- The packaged module passed the CLI preflight with 20 PHP files, zero holds and zero review items at the stated minimum release. Profile, baseline, archive and integrity tests passed, including six negative package tests.
+- Repeat builds produced identical ZIP and manifest checksums.
 
-| Check | Result |
-|---|---|
-| Reproducible build | Two builds produced the same ZIP and manifest digests. The single top-level folder contains 25 payload files plus the manifest. |
-| Extracted module preflight | 20 PHP files parsed. The simulated 17.3.5 host produced zero holds and zero review items. 17.3.4 correctly triggered a hold. Omitting the release explicitly skipped that comparison. |
-| Host double | 732 assertions passed in each of five scenarios covering REDCap 17.3.5, 17.3.34, 17.3.35, 18.1.2 and an unavailable release. These are repeated assertions across environments, not distinct validation tests. |
-| Release comparison | A readable release with no target displayed Observed. An explicit match displayed Pass. A mismatch displayed Warning. An unavailable release remained Not Verified. Dashboard, profile, human-readable log summary and printable headings were checked. |
-| Evidence | JSON, CSV and printable HTML retained the same document identity for each new run. Dashboard, profile and self-check results covered 51 unique mapping keys across overlapping scopes. Changing local settings after a run left stored results unchanged. All four deferred services remained Not Verified. |
-| Upgrade | The v0.3.4 package created synthetic dashboard and profile logs. The v0.3.5 package reopened both after a simulated host and policy change, exported all formats and preserved the original target, mismatch, versions and saved profile checksum. |
-| Local safety checks | Authorization guards, expired or missing evidence, readback failures, cooldowns, site isolation, retained lookup and archive corruption were exercised with doubles. Release integrity tests included missing, modified and extra files, symlinks and incorrect references. |
-| HTTP mock | The packaged profile code passed a local mock trial covering a rejected nonce, cooldown, fresh-session baseline retrieval, three simulated regressions and all three export formats. |
+The local deployment ZIP SHA-256 is `7d99cba77454c6584d4d933ac0a0ea87b0c37f1214fcf2c7dc6cc2b5528b627e`.
 
-## Local test receipts
+The local manifest SHA-256 is `da3f0f6df6f0f5a674961aeba0e6e7126b1dddd2251baaab4a20da2828573c2c`.
 
-- Deployment ZIP SHA-256 is `6b6498cca8743b1d0ce8afb924c42567d78e29b2ff75022a2806ae7f678abeee`.
-- Manifest SHA-256 is `e77861f13722cb7e96d1423c4d55129fad0e54a44f2d2b9f6d9d5b0e2ae70720`.
-
-These local build values support reproducibility. Authenticate the receipt independently before using the manifest digest as a trusted reference.
-
-## Outstanding site work
-
-All 12 rows in the DEV checklist start as **Not Verified**. Confirm the local REDCap security scan, framework authentication and CSRF enforcement, effective browser behavior, module log retention, node and proxy behavior, downloads, printing and rollback. This record contains no validation approval or compliance determination.
+Verify the receipt independently before using the manifest digest as a release reference. Live security scanning, access and workflow testing, local history retention, downloads, printing and rollback remain outstanding on DEV. This record conveys no formal validation approval.

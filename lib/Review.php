@@ -6,7 +6,7 @@ namespace RigbysCloud\LarissaExternalModule;
 final class Review
 {
     public const FIELDS = [
-        'redcap'=>'REDCap', 'php'=>'PHP', 'module'=>'Larissa', 'library'=>'Check library',
+        'redcap'=>'REDCap', 'php'=>'PHP', 'module'=>'Module', 'library'=>'Check library',
         'site'=>'Environment', 'target'=>'Expected release', 'days'=>'Review interval (days)'
     ];
 
@@ -21,7 +21,7 @@ final class Review
         $days = $m->getSystemSetting('larissa-review-days');
         if ($days === null || $days === '' || $days === false) { $days = '0'; }
         if (!in_array($days, ['0','7','30','90',0,7,30,90], true)) {
-            throw new \UnexpectedValueException('Invalid Larissa configuration.');
+            throw new \UnexpectedValueException('Invalid module configuration.');
         }
         return ['redcap'=>Checks::release(), 'php'=>Checks::phpRelease(), 'module'=>LarissaExternalModule::VERSION,
             'library'=>Checks::LIBRARY, 'days'=>(int)$days] + $policy;
@@ -80,7 +80,7 @@ final class Review
         if ($current['redcap'] === 'Unavailable') {
             $add('Confirm the running REDCap release. The version is unavailable.');
         } elseif ($current['target'] !== Facts::NO_TARGET && $current['target'] !== $current['redcap']) {
-            $add('Confirm the installed release and the expected version in Larissa settings before relying on the results.');
+            $add('Confirm the installed release and the expected version in the module settings before relying on the results.');
         }
         if (!$full) {
             $add($runs ? 'Run all nine checks together for the current environment.' : 'Run the full set of checks to establish the first baseline.', 'all');
@@ -89,7 +89,7 @@ final class Review
             'ENV-01'=>'Confirm the intended build with the change record.',
             'ENV-02'=>'Check PHP requirements for this installation.',
             'ENV-03'=>'Confirm the server time zone and UTC offset.',
-            'EM-01'=>'Check the selected Larissa version and the directory on each node.',
+            'EM-01'=>'Check the selected module version and the directory on each node.',
             'DB-01'=>'Review the test database connection and service health.',
             'WEB-01'=>'Verify browser TLS and the trusted proxy configuration.',
             'WEB-02'=>'Check the Secure flag on the delivered session cookie.',

@@ -1,5 +1,5 @@
 {
-    "name": "Larissa",
+    "name": "REDCap Validation and Verification",
     "namespace": "RigbysCloud\\LarissaExternalModule",
     "description": "Read-only REDCap checks, module self-verification, upgrade comparisons and revalidation reminders. Review local evidence by run, see how each finding was obtained and identify follow-up tests. Reports support independent review. Larissa does not grant validation approval. Meet LARISSA, your slightly obsessive REDCap companion, dedicated to Lifecycle Assurance for REDCap Integrity, Security and System Assessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… Let’s Actually Review It before Something Serious Arises. 😉",
     "authors": [
@@ -18,7 +18,7 @@
     "links": {
         "control-center": [
             {
-                "name": "Larissa",
+                "name": "REDCap Validation and Verification",
                 "icon": "fas fa-clipboard-check",
                 "url": "dashboard.php",
                 "show-header-and-footer": true

@@ -73,16 +73,16 @@ final class Report
         if ($format !== 'html') { throw new \InvalidArgumentException('Unsupported format.'); }
         $h = [self::class, 'h'];
         $out = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-            . '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Larissa report</title>'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h(Evidence::DISPLAY_NAME) . ' · Report</title>'
             . '<style>body{max-width:850px;margin:30px auto;padding:0 18px;color:#19243b;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}'
             . 'article{break-inside:avoid;border-top:1px solid #a8b0c6;padding:13px 0}h1,h2,p{margin:0 0 6px}h2{font-size:17px}'
             . 'header{margin:0 0 22px}small{color:#414c61}@media print{body{font-size:10pt;margin:0}h2{font-size:12pt}article{padding:8px 0}}</style>'
-            . '</head><body><header><h1>Larissa verification report</h1><p>'
+            . '</head><body><header><h1>' . $h(Evidence::DISPLAY_NAME) . '</h1><p>Control Center verification report</p><p>'
             . $h($doc['document_id']) . ' · Revision ' . $doc['document_revision'] . ' · ' . $h($doc['document_status'])
             . '</p><p>Evidence reference · ' . $h($doc['evidence_reference']) . ' · ' . $h($doc['scope']) . '</p><p>'
             . 'Environment · ' . $h($doc['environment_label']) . ' · Instance alias · ' . $h($doc['instance_alias']) . '</p><p>'
             . $h(self::stamp($run['started'])) . ' · Site ' . $h($run['site']) . ' · Run ' . $h($run['id']) . '</p><p>REDCap '
-            . $h($run['redcap']) . ' · PHP ' . $h($run['php']) . ' · Larissa ' . $h($run['module'])
+            . $h($run['redcap']) . ' · PHP ' . $h($run['php']) . ' · Module ' . $h($run['module'])
             . ' · Library ' . $h($run['library']) . '</p><p>Target REDCap ' . $h($run['target']) . ' · Module log ' . $h((string)$doc['native_log_id'])
             . ' · Review interval ' . ($run['days'] ? $run['days'] . ' days' : 'on change')
             . '</p><p><strong>' . $h($doc['evidence_scope']) . '</strong> · ' . $h($doc['review_at_export']) . '</p>'

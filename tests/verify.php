@@ -6,7 +6,7 @@ namespace ExternalModules {
     abstract class AbstractExternalModule
     {
         public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.3.5', $token = 'fixture-only-form-token';
+        public string $db = 'ok', $folder = 'larissa_v0.3.6', $token = 'fixture-only-form-token';
         public int $queries = 0, $reads = 0, $writes = 0;
         public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
         public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }
@@ -65,7 +65,7 @@ namespace ExternalModules {
 }
 namespace {
     use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, History, Report, Checks, Review};
-    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.5';
+    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.6';
     if (!is_file($root.'/config.json')) { fwrite(STDERR, "Pass the path to the extracted module as the first argument.\n"); exit(2); }
     if (($argv[2] ?? '') !== 'unknown') {
         define('REDCAP_VERSION',match($argv[2]??''){'drift'=>'17.3.35','minimum'=>'17.3.5','other'=>'18.1.2',default=>'17.3.34'});
@@ -100,6 +100,11 @@ namespace {
     }
     $m = new LarissaExternalModule();
     $config = json_decode(file_get_contents($root.'/config.json'),true,32,JSON_THROW_ON_ERROR);
+    $displayName = 'REDCap Validation and Verification';
+    check($config['name'] === $displayName && $config['links']['control-center'][0]['name'] === $displayName,
+        'module listing and Control Center link');
+    check(str_contains($config['description'], 'LARISSA') && str_contains($config['description'],
+        'Lifecycle Assurance for REDCap Integrity, Security and System Assessment'), 'description preserves acronym and expansion');
     check(get_class($m) === $config['namespace'].'\\LarissaExternalModule','entry class');
     check($config['framework-version'] === 17 && array_keys($config['links']) === ['control-center'],'scope');
     foreach (['permissions','no-auth-pages','no-auth-ajax-actions','no-csrf-pages','api-actions','crons','project-settings'] as $key) {
@@ -121,12 +126,16 @@ namespace {
         }
     }
     [$code,$empty] = invoke($m,'dashboard');
+    check(str_contains($empty,'<h2 id="lr-heading">'.$displayName.'</h2>'), 'dashboard display name');
     check($code === 200 && str_contains($empty,'First run') && str_contains($empty,'value="ENV-01"'),'empty dashboard');
     check(str_contains($empty,'name="redcap_csrf_token"') && !str_contains($empty,'test.invalid') && str_contains($empty,'Quick guide'),'framework form and same-origin paths');
     check(!$m->queries && !$m->writes,'dashboard is passive');
     capture('empty.html',$empty);
     $profiles = new LarissaExternalModule();
     [$code,$view]=invoke($profiles,'profiles');
+    check(str_contains($view,'<strong>'.$displayName.'</strong>') && str_contains($view,'>Verify module</button>')
+        && str_contains(strip_tags($view), 'Lifecycle Assurance for REDCap Integrity, Security and System Assessment'),
+        'profile heading, self-check action and About description');
     check($code===200 && str_contains($view,'name="redcap_csrf_token"') && str_contains($view,'page=profiles') && !$profiles->writes,'profile form');
     $params=['profile'=>'before','action'=>'start'];
     check(invoke($profiles,'profiles','POST',$params)[0]===403,'missing profile token');

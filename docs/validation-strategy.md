@@ -1,4 +1,4 @@
-# DEV validation strategy · v0.3.5
+# DEV validation strategy · v0.3.6
 
 Use the [methodology](methodology.md) to plan the review. Save a working copy of the [DEV checklist](DEV-checklist.csv) in local controlled storage. All rows start **Not Verified**. This is a plan for a site trial. Offline fixtures cannot establish compatibility with the local host.
 
@@ -11,8 +11,8 @@ Record the intended use, affected workflows, local change reference, versions an
 | Checklist | Procedure |
 |---|---|
 | DEV-01 through DEV-03 | Verify the package on each node and review REDCap’s host security scan. Test system-level access, denied project contexts, ordinary user denial, session expiry, authenticated AJAX and the standard form. A rejected request must leave the verification run count unchanged. |
-| DEV-04 and DEV-05 | Compare the dashboard and profile release checks with a blank target, a deliberately different target and, where applicable, a matching target. Change only Larissa’s expected release. Restore the intended setting before taking a baseline. A readable version should display **Observed**, **Warning** and **Pass** respectively. A missing signal stays **Not Verified**. |
-| DEV-06 through DEV-08 | Run **Verify Larissa** twice and review integrity and history. Compare the dashboard run with its native log receipt. Allow ten seconds between profile or self-check runs and five seconds between dashboard runs. Use one operator at a time. |
+| DEV-04 and DEV-05 | Compare the dashboard and profile release checks with a blank target, a deliberately different target and, where applicable, a matching target. Change only the module’s expected release. Restore the intended setting before taking a baseline. A readable version should display **Observed**, **Warning** and **Pass** respectively. A missing signal stays **Not Verified**. |
+| DEV-06 through DEV-08 | Run **Verify module** twice and review integrity and history. Compare the dashboard run with its native log receipt. Allow ten seconds between profile or self-check runs and five seconds between dashboard runs. Use one operator at a time. |
 | DEV-09 and DEV-10 | Compare a full Pre-upgrade baseline with Post-upgrade on the unchanged host before testing a controlled change. Investigate missing checks, unexpected changes and errors. Record policy changes separately from regressions. |
 | DEV-11 and DEV-12 | Reconcile all three export formats for each scope. Confirm repeat exports preserve document identity. Save the evidence, test a DEV version switch when possible and check the earlier results after returning. Reconfirm the release reference and run a fresh baseline. |
 
