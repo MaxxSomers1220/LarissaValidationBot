@@ -1,4 +1,4 @@
-# Building and testing Larissa v0.2.0
+# Building and testing Larissa v0.3.2
 
 Run these commands from a source checkout outside the web root. Python 3.9+ and its standard library can build the archive. The offline PHP tests require PHP CLI 8.0+ with the tokenizer extension. No REDCap installation, credentials, database, Composer package or private data is needed for these tests.
 
@@ -6,21 +6,26 @@ Run these commands from a source checkout outside the web root. Python 3.9+ and 
 
 ```sh
 python3 tools/package.py
-python3 -m zipfile -l dist/larissa_v0.2.0.zip
-python3 -m zipfile -e dist/larissa_v0.2.0.zip dist
+python3 -m zipfile -l dist/larissa_v0.3.2.zip
+python3 -m zipfile -e dist/larissa_v0.3.2.zip dist
 ```
 
-Use a clean staging directory before extracting. The builder uses an explicit list of 15 runtime and documentation files. It reads the module version from the entry class, fixes ZIP timestamps, rejects symbolic links and verifies the contents. A different archive already at the output path must be moved before rebuilding. Only the deployment ZIP is for the cloud administrator. The GitHub source archive includes development tools.
+Use a clean staging directory before extracting. The builder uses an explicit list of 21 runtime and documentation files. It reads the module version from the entry class, fixes ZIP timestamps, rejects symbolic links and verifies the contents. A different archive already at the output path must be moved before rebuilding. Only the deployment ZIP is for the cloud administrator. The GitHub source archive includes development tools.
 
-The SHA-256 digest for the packaged DEV build is `86d318e5a807c2c54ccf24fa8a47b9fd0cea0085ef8b5855b1ef9788508f2135`. Different compression libraries may produce different ZIP bytes. Compare the extracted files to the release source when verifying a rebuild.
+## Profile simulation
+
+Run `php -S 127.0.0.1:18087 -t mock` outside the web root. Open the loopback address and choose Healthy with Pre-upgrade. After ten seconds choose Failed upgrade with Post-upgrade and the previous baseline. Expect three regressions. Misconfigured exercises security warnings. Run `python3 smoke.py` with the mock idle to automate this workflow. No REDCap authentication is simulated here. Keep mock-data private and outside the deployment. Only the mock uses file storage.
+
+For new profile checks update profiles/Library.php, mock/fixtures.php and tests/profiles.php. Increment CHECK_REVISIONS in profiles/Runs.php when evaluator or input semantics change. Keep revision history stable. Update the profile VERSION alongside the module version.
 
 ## Offline checks
 
 ```sh
-php tests/larissa-preflight.php dist/larissa_v0.2.0
-php tests/verify.php dist/larissa_v0.2.0 target
-php tests/verify.php dist/larissa_v0.2.0 drift
-php tests/verify.php dist/larissa_v0.2.0 unknown
+php tests/profiles.php
+php tests/larissa-preflight.php dist/larissa_v0.3.2
+php tests/verify.php dist/larissa_v0.3.2 target
+php tests/verify.php dist/larissa_v0.3.2 drift
+php tests/verify.php dist/larissa_v0.3.2 unknown
 ```
 
 The preflight checks packaging, configuration and PHP syntax. The test double simulates the host framework, a scalar database result, module settings and log operations. The three modes supply the target release, a different release and no release constant. The v0.1.0 fixture contains synthetic observations generated with a mock host. The tests exercise page guards, direct calls, AJAX and form submissions, legacy data, stale results, partial rechecks, storage failures, paging, settings, redaction and exports.
@@ -32,8 +37,8 @@ Each mode should print **149 assertions passed**. The DEV package was exercised 
 With Playwright for Python and Chromium installed, generate disposable fixtures from the target case and run the browser suite. Use an isolated checkout. Fixture generation replaces the generated HTML and report files under `tests/`.
 
 ```sh
-LARISSA_FIXTURES=1 php tests/verify.php dist/larissa_v0.2.0 target
-python3 tests/dashboard.py tests dist/larissa_v0.2.0
+LARISSA_FIXTURES=1 php tests/verify.php dist/larissa_v0.3.2 target
+python3 tests/dashboard.py tests dist/larissa_v0.3.2
 ```
 
 Set `LARISSA_CHROMIUM` to the local Chromium executable if required. Browser requests are intercepted locally. The suite compares CSV and JSON output, checks four views at four viewport widths and exercises AJAX responses, form submission without a bridge, and disabled JavaScript.

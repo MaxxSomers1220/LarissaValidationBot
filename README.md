@@ -1,15 +1,30 @@
-# Larissa · v0.2.0
+# Larissa · v0.3.2
 
 Larissa gives REDCap super users nine on-demand environment checks in Control Center. Each run records its own observations, expectations and limitations. The dashboard flags changes that call for a new full run.
 
 This DEV pilot targets REDCap **17.3.34**, External Module Framework **17** and PHP **8.0+**. Use a PHP version supported by the host installation. The target is a comparison setting. It does not prevent installation on another instance. No external service, API token, Composer dependency, test project or scheduled task is required.
 
+Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**ifecycle **A**ssurance for **R**EDCap **I**ntegrity, **S**ecurity and **S**ystem **A**ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… **L**et’s **A**ctually **R**eview **I**t before **S**omething **S**erious **A**rises. 😉
+
+## Verification profiles and baselines
+
+The deployment requires REDCap 17.3.5 or later with framework 17. Confirm compatibility against the installed documentation. Local tests use doubles. This is a DEV candidate.
+
+Open **Verification profiles and baselines** on the review dashboard. Both views use the same Control Center access checks, framework URLs and native CSRF protection. The nine-check dashboard owns review reminders and previous review history. The profiles view uses its own log event and shows the latest 25 profile runs. IDs are scoped to each library. A profile run cannot satisfy a dashboard review reminder.
+
+1. Select Pre-upgrade for a fresh baseline. Full verification, Pre-upgrade and Post-upgrade cover 32 definitions. Four deferred checks report Not Verified. Quick health, Security review, Installation qualification and Operational qualification cover smaller subsets. Qualification labels describe scope only.
+2. Wait ten seconds, select Post-upgrade and choose the full reference under Compare with. Test without changing the host first. Examine changes, unavailable checks and regressions. The clock comparison ignores normal passage of time.
+3. Download the selected profile as JSON, CSV or printable HTML. Check baseline ID, previous observations and library fingerprint. Export before the 25-run window expires. Optional extensions may generate warnings. API and survey flags are version-dependent. Service reachability, file access, job execution and email delivery remain untested.
+4. Confirm under real REDCap that invalid tokens fail, context checks deny ordinary users, downloads have no surrounding markup and stored profile evidence reads back intact. Never bypass host checks. The module performs read-only probes and writes only its own evidence via the framework.
+
+The profile SHA-256 detects accidental changes, without proving authorship. Comparisons require matching definition fingerprints and revisions. Earlier standalone v0.3.x session and JSON snapshots are not imported. Export those before switching. Native v0.2.0 review logs use the existing reader. Retain the previous module folder for rollback.
+
 ## Installation and upgrade
 
 1. Confirm the destination is DEV and its module directory is isolated from production. For a first installation, check that the prefix `larissa` is available. For an upgrade, export any v0.1.0 evidence you need to retain.
-2. Extract the deployment ZIP in staging. Copy the single `larissa_v0.2.0` folder intact to `<redcap-root>/modules/` on all DEV web nodes or their shared module volume. The `modules` and `redcap_v17.3.34` directories sit side by side in the standard layout. If your site uses a custom module location, use that configured location. Verify `modules/larissa_v0.2.0/config.json` with `LarissaExternalModule.php` alongside it. Keep any `larissa_v0.1.0` folder separate for rollback.
+2. Extract the deployment ZIP in staging. Copy the single `larissa_v0.3.2` folder intact to `<redcap-root>/modules/` on all DEV web nodes or their shared module volume. The `modules` and `redcap_v17.3.34` directories sit side by side in the standard layout. If your site uses a custom module location, use that configured location. Verify `modules/larissa_v0.3.2/config.json` with `LarissaExternalModule.php` alongside it. Keep any `larissa_v0.1.0` folder separate for rollback.
 3. Use the site's deployment owner and a group or ACL that allows the web/PHP process to traverse directories and read files. For a new directory on Unix, modes 0750 for directories and 0640 for files work when the service account has group access. The web process needs no write access to the code. Preserve the site's protections against direct web access to module source files.
-4. In **Control Center → External Modules → Manage**, run **Module Security Scanning** and review findings before activation. Enable or switch to Larissa 0.2.0 at the system level only. Leave project and all-project enablement off. The author email is a placeholder for this pilot.
+4. In **Control Center → External Modules → Manage**, run **Module Security Scanning** and review findings before activation. Enable or switch to Larissa 0.3.2 at the system level only. Leave project and all-project enablement off. The author email is a placeholder for this pilot.
 5. Open **Larissa** in Control Center as a super user. The default target is 17.3.34. An optional system setting accepts another three-part numeric version. Choose a review interval of 7, 30 or 90 days to add age-based revalidation. The default leaves age-based reminders off.
 
 For a source checkout, run `python3 tools/package.py` from the repository root to produce the deployment ZIP. Build and test details are in `BUILD.md` in the source repository. Keep the repository checkout, tooling, GitHub source archive, test files and ZIPs outside the web root.

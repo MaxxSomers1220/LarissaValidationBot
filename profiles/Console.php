@@ -1,0 +1,135 @@
+<?php
+namespace RigbysCloud\LarissaExternalModule\Profiles;
+require_once __DIR__.'/Store.php';
+require_once __DIR__.'/Report.php';
+
+function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string $actionUrl='',string $home=''): void
+{
+    header('Cache-Control: private, no-store');
+    $token=$mock ? ($_SESSION['larissaNonce']??=bin2hex(random_bytes(32))) : $csrf;
+    $post=$_SERVER['REQUEST_METHOD']==='POST'?$_POST:[];
+    if ($mock && $_SERVER['REQUEST_METHOD']==='POST' && (!is_string($post['nonce']??null)||!hash_equals($token,$post['nonce']))) {
+        http_response_code(403); return;
+    }
+    foreach (['action','base','history','profile','filter'] as $field) {
+        if (isset($post[$field]) && !is_string($post[$field])) {http_response_code(400); return;}
+    }
+
+    $message='';
+    $reference=(string)($post['base']??'');
+    $selected=(string)($post['history']??'');
+    $profile=(string)($post['profile']??'quick');
+    $action=$post['action']??'';
+    try {
+        $state=$repo->transaction(function($state) use ($env,$mock,$action,$profile,$reference,&$selected,&$message){
+            foreach ($state['runs']??[] as $saved) {
+                if ($saved['environment']!==($mock?'Mock':'REDCap')) throw new \RuntimeException();
+            }
+            if (is_string($action) && ($action==='start'||isset(library()[$action]))) {
+                try {
+                    $state=record($state,$env,$action==='start'?$profile:$action,$mock,$reference,$mock?50:25);
+                    $selected='';
+                } catch (\OverflowException) { $message='Wait ten seconds between runs.'; }
+                catch (\InvalidArgumentException) { $message='Choose a valid profile and baseline. Post-upgrade requires a complete baseline.'; }
+            }
+            return $state;
+        });
+    } catch (\Throwable) {
+        http_response_code(503);
+        echo 'Evidence unavailable. Check log access and evidence integrity before retrying.';
+        return;
+    }
+    $history=$state['runs']??[];
+    if ($selected!==''&&!isset($history[$selected])) {echo 'Run expired. Reload the dashboard.';return;}
+    $run=$history[$selected]??reset($history);
+    $formats=['json'=>'application/json','csv'=>'text/csv','html'=>'text/html'];
+    if ($run && is_string($action) && isset($formats[$action])) {
+        header('Content-Type: '.$formats[$action].'; charset=utf-8');
+        header('Content-Disposition: attachment; filename="larissa-'.$run['run_id'].'.'.$action.'"');
+        echo report($run,$action);
+        exit;
+    }
+    $results=array_column($run['results']??[],null,'id');
+    $counts=array_count_values(array_column($results,'status'));
+    $changes=array_count_values(array_column($results,'comparison'));
+    $label=fn($r)=>escape($r['executed'].' · '.$r['profile'].' · '.$r['scenario']);
+    ?>
+<style>
+#lar{max-width:1080px;margin:32px auto;font:15px/1.55 system-ui;color:#19334a;background:#f2f6f9;padding:3%;border-radius:16px}
+#lar header,#lar article,#lar nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#lar header{background:#12334d;color:white;padding:28px;border-radius:12px}
+#lar strong{font-size:32px;display:block;color:inherit}
+#lar small{letter-spacing:1.5px;font-weight:bold}
+#lar button,#lar select{background:white;border:1px solid #bcceda;padding:8px 14px;border-radius:7px;color:#174765;cursor:pointer;font:inherit}
+#lar button:hover,#lar header button{background:#08786f;color:white}
+#lar article,#lar nav{padding:16px;background:white;border-bottom:1px solid #dde6ed}
+#lar nav{margin:18px 0;border-radius:10px}
+#lar details,#lar header div{flex:1;min-width:190px}
+#lar summary{cursor:pointer;font-weight:600}
+#lar span{background:#edf2f6;padding:4px 10px;border-radius:15px;font-size:13px}
+#lar [data-s=Pass]{background:#cff4e7;color:#086351}
+#lar [data-s=Warning]{background:#fff0ca;color:#855200}
+#lar [data-s=Fail],#lar [data-s=Error]{background:#ffe2dc;color:#942919}
+#lar h2{font:600 21px system-ui;margin:24px 0 14px}
+</style>
+<style>
+#lar nav{gap:10px}#lar select{max-width:100%}#lar [data-s=Regression]{background:#fee1dc;color:#912b27}
+#lar .metric{flex:1;border-left:3px solid #149184;padding-left:12px}
+#lar summary{line-height:1.9}#lar label{max-width:100%}
+#lar button[value=start]{background:#08786f;color:white}
+</style>
+<form id="lar" method="post" action="<?=escape($actionUrl)?>">
+<?php if (!$mock): ?><a href="<?=escape($home)?>">← Review dashboard and earlier evidence</a><?php endif ?>
+<input type="hidden" name="<?=$mock?'nonce':'redcap_csrf_token'?>" value="<?=escape($token)?>">
+<header><div><small>RIGBY’S CLOUD &nbsp; / &nbsp; <?=$mock?'SIMULATION':'SYSTEM ADMINISTRATION'?></small>
+<strong>Larissa</strong>REDCap <?=escape($env['redcap']??'Unknown')?> · PHP <?=escape($env['php'])?> · Library <?=VERSION?></div>
+<div><?=$mock?'Simulation · 50 runs':'Module log · latest 25 profiles'?> <br>Read-only verification</div></header>
+<details><summary>About Larissa</summary><p>Meet <b>LARISSA</b>, your slightly obsessive REDCap companion, dedicated to <b>L</b>ifecycle <b>A</b>ssurance for <b>R</b>EDCap <b>I</b>ntegrity, <b>S</b>ecurity and <b>S</b>ystem <b>A</b>ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… <b>L</b>et’s <b>A</b>ctually <b>R</b>eview <b>I</b>t before <b>S</b>omething <b>S</b>erious <b>A</b>rises. 😉</p></details>
+<p role="status"><?=escape($message)?></p>
+<details><summary>Installation details</summary>
+<p>Larissa <?=VERSION?> · PHP <?=escape(PHP_VERSION)?> · Protected form · <?=$mock?'Simulation':'Administrator check passed'?></p>
+<p>Framework target 17. Confirm the installed version in Control Center. Database access is checked only when selected.</p>
+</details>
+<h2>Run verification</h2>
+<p>Post-upgrade requires a complete, compatible baseline. Older runs without a matching library fingerprint remain available for export.</p>
+<nav>
+<?php if ($mock): ?><label>Scenario<br><select name="scenario"><?php foreach (SCENARIOS as $s): ?><option <?=$s===$env['scenario']?'selected':''?>><?=$s?></option><?php endforeach ?></select></label><?php endif ?>
+<label>Profile<br><select name="profile"><?php foreach (PROFILES as $key=>$title): ?><option value="<?=$key?>" <?=$profile===$key?'selected':''?>><?=$title?> · <?=count(scope($key))?></option><?php endforeach ?></select></label>
+<label>Compare with<br><select name="base"><option value="">No baseline</option>
+<?php foreach ($history as $key=>$item): if (!compatible($item,$mock)) continue; ?><option value="<?=$key?>" <?=$reference===$key?'selected':''?>><?=$label($item)?></option><?php endforeach ?></select></label>
+<button name="action" value="start">Run profile</button></nav>
+<?php if ($run): ?>
+<h2>Evidence archive</h2>
+<nav><select name="history" aria-label="Saved runs"><?php foreach ($history as $key=>$item): ?>
+<option value="<?=$key?>" <?=$item===$run?'selected':''?>><?=$label($item)?></option>
+<?php endforeach ?></select><button name="action" value="view">View</button>
+<?php foreach ($formats as $type=>$_): ?><button name="action" value="<?=$type?>"><?=$type==='html'?'Printable HTML':strtoupper($type)?></button><?php endforeach ?></nav>
+<h2><?=$label($run)?></h2>
+Library <?=escape($run['library'])?> · REDCap <?=escape($run['redcap'])?> · Run <?=escape($run['run_id'])?> · Baseline <?=escape($run['baseline'])?>
+<nav><?php foreach (['In scope'=>count($results),'Passed'=>$counts['Pass']??0,'Review'=>array_sum(array_intersect_key($counts,array_flip(['Warning','Fail','Error']))),'Unverified'=>$counts['Not Verified']??0,'Regressions'=>$changes['Regression']??0] as $title=>$n): ?>
+<div class="metric"><strong><?=$n?></strong><?=$title?></div><?php endforeach ?></nav>
+<p><?=escape($run['notice'])?> Baseline checks outside scope · <?=escape($run['outside_scope'])?></p>
+<?php endif ?>
+<?php if ($run && !compatible($run,$mock)): ?>
+<p>Historical snapshot. Download the report above for its original check definitions.</p>
+</form><?php return; endif ?>
+<h2>Verification library</h2>
+<label>Show <select name="filter"><option>Everything</option><?php foreach (array_unique(array_merge(array_keys($counts),array_keys($changes),array_column(library(),2))) as $v): ?><option <?=($post['filter']??'')===$v && $action==='filter'?'selected':''?>><?=escape($v)?></option><?php endforeach ?></select></label>
+<button name="action" value="filter">Filter</button>
+<?php foreach (library() as $key=>[$input,$name,$category,$objective,$method,$expected,$limit,$evaluate]):
+$row=$results[$key]??null;
+$status=$row['status']??($evaluate?'Ready':'Unsupported');
+$diff=$row['comparison']??'';
+if ($action==='filter'&&!in_array($post['filter']??'',['Everything',$category,$status,$diff],true)) continue; ?>
+<article><details><summary><?=escape($name)?></summary>
+<?=escape("$key · $category")?>
+<?php foreach ($row??compact('objective','method','expected','limit') as $field=>$value): ?>
+<div><b><?=escape(ucfirst($field))?></b> &nbsp; <?=escape($value)?></div>
+<?php endforeach ?></details>
+<?php if ($diff && $diff!=='No baseline'): ?><span data-s="<?=escape($diff)?>"><?=escape($diff)?></span><?php endif ?>
+<span data-s="<?=escape($status)?>"><?=escape($status)?></span>
+<button name="action" value="<?=$key?>" <?=$evaluate?'':'disabled'?>>Run</button></article>
+<?php endforeach ?>
+</form>
+<?php
+}

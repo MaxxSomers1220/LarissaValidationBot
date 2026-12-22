@@ -2,7 +2,7 @@
 /**
  * Offline package check for the administrator-only Larissa pilot on REDCap 17.3.34.
  * Run OUTSIDE the web root, with the same PHP version as the test web server.
- * php larissa-preflight.php /staging/larissa_v0.2.0
+ * php larissa-preflight.php /staging/larissa_v0.3.2
  *
  * Reads local files only. Never includes, executes or modifies the module.
  * 0 = no automated findings, 1 = manual review, 2 = stop or incomplete check.
@@ -49,13 +49,13 @@ $arg = $argv[1] ?? '';
 if ($argc !== 2 || $arg === '' || str_contains($arg, '://') ||
     is_link(rtrim($arg, '/\\')) || !($root = realpath($arg)) || !is_dir($root) ||
     $root === dirname($root)) {
-    fwrite(STDERR, "Usage: php larissa-preflight.php /staging/larissa_v0.2.0\nSupply one local extracted module folder.\n");
+    fwrite(STDERR, "Usage: php larissa-preflight.php /staging/larissa_v0.3.2\nSupply one local extracted module folder.\n");
     exit(2);
 }
 $folder = basename($root);
 echo "Larissa pilot check | REDCap ", RC_TARGET, " | PHP CLI ", PHP_VERSION, "\nFolder ", label($folder), "\n";
 if (!preg_match('/^.+_v[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$/D', $folder)) {
-    flagIssue('Use a versioned folder such as larissa_v0.2.0 immediately under modules/.');
+    flagIssue('Use a versioned folder such as larissa_v0.3.2 immediately under modules/.');
 }
 if (str_starts_with(__FILE__, $root.DIRECTORY_SEPARATOR)) {
     flagIssue('Move this checker outside the module and the web root.');

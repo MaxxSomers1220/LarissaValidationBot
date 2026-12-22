@@ -82,7 +82,7 @@ final class Controller
         if (!is_string($token) || $token === '') {
             self::problem(403, 'REDCap did not supply a form token. Reopen Larissa after signing in.'); return;
         }
-        $urls = ['dashboard'=>$this->url('dashboard.php'), 'run'=>$this->url('run.php'),
+        $urls = ['profiles'=>$this->url('profiles.php'), 'dashboard'=>$this->url('dashboard.php'), 'run'=>$this->url('run.php'),
             'export'=>$this->url('export.php'), 'css'=>$this->url('assets/larissa.css')];
         $name = '';
         $script = '';
@@ -116,6 +116,26 @@ final class Controller
 
     public function handle(string $page): void
     {
+        if ($page === 'profiles') {
+            $method = $_SERVER['REQUEST_METHOD'] ?? '';
+            if (!in_array($method, ['GET','POST'], true)) {
+                self::problem(405, 'Use GET or POST.'); return;
+            }
+            // The External Module Framework validates the submitted token before dispatch.
+            if ($method === 'POST' && (!is_string($_POST['redcap_csrf_token'] ?? null)
+                || trim($_POST['redcap_csrf_token']) === ''
+                || in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site','same-site'], true))) {
+                self::problem(403, 'Reopen Larissa from Control Center.'); return;
+            }
+            $token = $this->module->getCSRFToken();
+            if (!is_string($token) || $token === '' || headers_sent()) {
+                self::problem(403, 'Unable to initialize the protected form.'); return;
+            }
+            require_once __DIR__.'/../profiles/Console.php';
+            Profiles\dashboard(Profiles\environment($this->module), false, new Profiles\LogRepository($this->module),
+                $token, $this->url('profiles.php'), $this->url('dashboard.php'));
+            return;
+        }
         if (!in_array($page, ['dashboard','run','export'], true)) {
             self::problem(404, 'Unknown Larissa page.'); return;
         }

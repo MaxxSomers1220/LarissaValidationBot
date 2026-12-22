@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # Fixed release date keeps ZIP timestamps independent of the local checkout.
 RELEASE_DATE = (2026, 12, 21, 0, 0, 0)
 FILES = (
+    "profiles.php", "profiles/Console.php", "profiles/Library.php",
+    "profiles/Report.php", "profiles/Runs.php", "profiles/Store.php",
     "config.json", "LarissaExternalModule.php", "README.md",
     "dashboard.php", "run.php", "export.php",
     "assets/larissa.css", "assets/larissa.js",

@@ -6,7 +6,7 @@ namespace ExternalModules {
     abstract class AbstractExternalModule
     {
         public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.2.0', $token = 'fixture-only-form-token';
+        public string $db = 'ok', $folder = 'larissa_v0.3.2', $token = 'fixture-only-form-token';
         public int $queries = 0, $reads = 0, $writes = 0;
         public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
         public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }
@@ -40,7 +40,7 @@ namespace ExternalModules {
             ++$this->logReads;
             if ($this->failRead) { throw new \Exception('LOG_DEBUG_VALUE'); }
             if (!str_starts_with($sql,'SELECT log_id, username, lr_run, lr_evidence WHERE message = ?')
-                || $params[0] !== 'Larissa verification run') { throw new \LogicException('Unexpected log request.'); }
+                || !in_array($params[0],['Larissa verification run','Larissa profile verification'],true)) { throw new \LogicException('Unexpected log request.'); }
             $rows = array_filter(array_reverse($this->logs),static function($row) use ($params,$sql) {
                 if ($row['message'] !== $params[0]) { return false; }
                 if (str_contains($sql,'AND log_id < ?')) { return (int)$row['log_id'] < $params[1]; }
@@ -65,7 +65,7 @@ namespace ExternalModules {
 }
 namespace {
     use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, History, Report, Checks, Review};
-    $root = $argv[1] ?? __DIR__.'/../larissa_v0.2.0';
+    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.2';
     if (!is_file($root.'/config.json')) { fwrite(STDERR, "Pass the path to the extracted module as the first argument.\n"); exit(2); }
     if (($argv[2] ?? '') !== 'unknown') { define('REDCAP_VERSION', ($argv[2] ?? '') === 'drift' ? '17.3.35' : '17.3.34'); }
     date_default_timezone_set('America/New_York');
@@ -103,7 +103,7 @@ namespace {
     foreach (['permissions','no-auth-pages','no-auth-ajax-actions','no-csrf-pages','api-actions','crons','project-settings'] as $key) {
         check(!isset($config[$key]),'no '.$key);
     }
-    foreach (['dashboard','run','export'] as $page) {
+    foreach (['dashboard','run','export','profiles'] as $page) {
         $method = $page === 'dashboard' ? 'GET' : 'POST';
         check(invoke(null,$page,$method)[0] === 403,'direct '.$page);
         check(invoke($m,$page,'PUT')[0] === 405,'method '.$page);
@@ -123,6 +123,29 @@ namespace {
     check(str_contains($empty,'name="redcap_csrf_token"') && !str_contains($empty,'test.invalid') && str_contains($empty,'Quick guide'),'framework form and same-origin paths');
     check(!$m->queries && !$m->writes,'dashboard is passive');
     capture('empty.html',$empty);
+    $profiles = new LarissaExternalModule();
+    [$code,$view]=invoke($profiles,'profiles');
+    check($code===200 && str_contains($view,'name="redcap_csrf_token"') && str_contains($view,'page=profiles') && !$profiles->writes,'profile form');
+    $params=['profile'=>'before','action'=>'start'];
+    check(invoke($profiles,'profiles','POST',$params)[0]===403,'missing profile token');
+    $params['redcap_csrf_token']=$profiles->token;
+    check(invoke($profiles,'profiles','POST',$params,[],['HTTP_SEC_FETCH_SITE'=>'cross-site'])[0]===403,'cross site profile');
+    [$code,$view]=invoke($profiles,'profiles','POST',$params);
+    check($code===200 && $profiles->writes===1 && str_contains($view,'Pre-upgrade'),'save pre upgrade');
+    $snapshot=json_decode($profiles->logs[0]['lr_evidence'],true);
+    check(count($snapshot['results'])===32 && $snapshot['results'][2]['status']==='Pass' && !str_contains($profiles->logs[0]['lr_evidence'],$profiles->token),'profile payload');
+    check(str_contains(invoke($profiles,'profiles','POST',$params)[1],'Wait ten') && $profiles->writes===1,'profile cooldown');
+    check(str_contains(invoke($profiles,'dashboard')[1],'First run'),'independent review history');
+    $snapshot['executed']=gmdate('c',time()-30);
+    $snapshot['sha256']=\RigbysCloud\LarissaExternalModule\Profiles\digest($snapshot);
+    $profiles->logs[0]['lr_evidence']=json_encode($snapshot);
+    $params['profile']='after';
+    $params['base']=$snapshot['run_id'];
+    $profiles->db='fail';
+    $view=invoke($profiles,'profiles','POST',$params)[1];
+    check(str_contains($view,'Regression') && $profiles->writes===2,'post upgrade regression');
+    $profiles->logs[0]['lr_evidence']='{}';
+    check(invoke($profiles,'profiles')[0]===503,'reject corrupt evidence');
     foreach (['run','export'] as $page) {
         check(invoke($m,$page)[0] === 405,'no GET '.$page);
         check(invoke($m,$page,'POST',[])[0] === 403,'missing token '.$page);
