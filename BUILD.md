@@ -1,4 +1,4 @@
-# Building and testing REDCap Validation and Verification v0.3.6
+# Building and testing REDCap Validation and Verification v0.4.0
 
 Run these commands from a source checkout outside the web root. Python 3.9+ and its standard library can build the archive. The offline PHP tests require PHP CLI 8.0+ with the tokenizer extension. No REDCap installation, credentials, database, Composer package or private data is needed for these tests.
 
@@ -6,11 +6,11 @@ Run these commands from a source checkout outside the web root. Python 3.9+ and 
 
 ```sh
 python3 tools/package.py
-python3 -m zipfile -l dist/larissa_v0.3.6.zip
-python3 -m zipfile -e dist/larissa_v0.3.6.zip dist
+python3 -m zipfile -l dist/larissa_v0.4.0.zip
+python3 -m zipfile -e dist/larissa_v0.4.0.zip dist
 ```
 
-Use a clean staging directory before extracting. The builder uses an explicit list of 25 runtime and documentation files plus a generated manifest. It reads the module version from the entry class, fixes ZIP timestamps, rejects symbolic links and verifies the contents. A different archive already at the output path must be moved before rebuilding. Only the deployment ZIP is for the cloud administrator. The GitHub source archive includes development tools.
+Use a clean staging directory before extracting. The builder uses an explicit list of 39 runtime and documentation files plus a generated manifest. It reads the module version from the entry class, fixes ZIP timestamps, rejects symbolic links and verifies the contents. A different archive already at the output path must be moved before rebuilding. Only the deployment ZIP is for the cloud administrator. The GitHub source archive includes development tools.
 
 ## Profile simulation
 
@@ -21,35 +21,50 @@ For new profile checks update profiles/Library.php, mock/fixtures.php and tests/
 ## Offline checks
 
 ```sh
+php tests/traceability.php
 php tests/profiles.php
 php tests/integrity.php
-php tests/baselines.php dist/larissa_v0.3.6
-python3 tests/release.py dist/larissa_v0.3.6
-php tests/larissa-preflight.php dist/larissa_v0.3.6
-php tests/verify.php dist/larissa_v0.3.6 minimum
-php tests/verify.php dist/larissa_v0.3.6 other
-php tests/verify.php dist/larissa_v0.3.6 target
-php tests/verify.php dist/larissa_v0.3.6 drift
-php tests/verify.php dist/larissa_v0.3.6 unknown
+php tests/baselines.php dist/larissa_v0.4.0
+python3 tests/release.py dist/larissa_v0.4.0
+php tests/larissa-preflight.php dist/larissa_v0.4.0
+php tests/verify.php dist/larissa_v0.4.0 minimum
+php tests/verify.php dist/larissa_v0.4.0 other
+php tests/verify.php dist/larissa_v0.4.0 target
+php tests/verify.php dist/larissa_v0.4.0 drift
+php tests/verify.php dist/larissa_v0.4.0 unknown
 ```
 
 The preflight checks packaging, configuration and PHP syntax. The test double simulates the host framework, a scalar database result, module settings and log operations. The five modes supply the declared minimum, a separate sample version, two adjacent patch versions and an unavailable release. To check local version bounds append the installed numeric x.y.z release to the preflight command. Omission skips only the REDCap version comparison. The v0.1.0 fixture contains synthetic observations generated with a mock host. The tests exercise page guards, direct calls, AJAX and form submissions, legacy data, stale results, partial rechecks, storage failures, paging, settings, redaction and exports.
 
-Local tests used PHP CLI 8.4 on Linux. They cannot establish live framework compatibility. The verify.php suite includes portability.php and foundation.php. It checks all three report formats, document identity, mapping keys and the separation of observations from policy results. The mock deliberately requires curl and enabled API and survey flags. Real sites default to observation only. Regenerate the check catalogue with `php tools/catalogue.php > docs/test-catalogue.md`.
+Local tests used PHP CLI 8.4 on Linux. They cannot establish live framework compatibility. The verify.php suite includes portability.php, foundation.php and validation.php. It checks all three report formats, document identity, mapping keys and the separation of observations from policy results. The mock deliberately requires curl and enabled API and survey flags. Real sites default to observation only. Regenerate the check catalogue with `php tools/catalogue.php > docs/test-catalogue.md`.
+
+## Offline packet and print checks
+
+Generate the fictional DEV / DemoLab scenario outside the web root. The first command creates a complete packet and individual HTML previews along with JSON and CSV. Open `packet.html` locally. The second creates a separate stress case with 51 mappings and long multiline entries.
+
+```sh
+php tools/preview.php /tmp/larissa-preview
+php tests/print-stress.php > /tmp/larissa-preview/stress.html
+python3 tests/print_layout.py /tmp/larissa-preview --stress /tmp/larissa-preview/stress.html
+```
+
+Only the optional geometry test needs WeasyPrint 70, PyMuPDF and DejaVu Sans. It renders local HTML in memory, checks page size, headers, footers, clipping and word overlap, and verifies that the long entries survive page breaks. The deployment uses browser printing. Check the actual supported browsers on DEV.
+
+The offline scenario has 15 illustrative requirements, nine simulated current dashboard checks, eight passes, one Not Verified and six local requirements Not Run. The VSR must say validation evidence remains incomplete. The versioned example in the module has no executed results.
 
 ## Historical evidence
 
-Use a trusted copy of the extracted v0.3.4 or v0.3.5 module and the current package. The following test uses synthetic evidence in two isolated PHP processes, without a REDCap instance. It checks both log readers, the original target, versions, digest and all three export formats. Do not supply institutional logs or data.
+Use a trusted copy of the extracted v0.3.4, v0.3.5 or v0.3.6 module and the current package. The following test uses synthetic evidence in two isolated PHP processes, without a REDCap instance. It checks both log readers, the original target, versions, digest and all three export formats. Do not supply institutional logs or data.
 
-    php tests/upgrade.php capture /path/to/larissa_v0.3.5 | php tests/upgrade.php verify dist/larissa_v0.3.6
+    php tests/upgrade.php capture /path/to/larissa_v0.3.5 | php tests/upgrade.php verify dist/larissa_v0.4.0
 
 ## Optional browser checks
 
 With Playwright for Python and Chromium installed, generate disposable fixtures from the target case and run the browser suite. Use an isolated checkout. Fixture generation replaces the generated HTML and report files under `tests/`.
 
 ```sh
-LARISSA_FIXTURES=1 php tests/verify.php dist/larissa_v0.3.6 target
-python3 tests/dashboard.py tests dist/larissa_v0.3.6
+LARISSA_FIXTURES=1 php tests/verify.php dist/larissa_v0.4.0 target
+python3 tests/dashboard.py tests dist/larissa_v0.4.0
 ```
 
 Set `LARISSA_CHROMIUM` to the local Chromium executable if required. Browser requests are intercepted locally. The suite compares CSV and JSON output, checks four views at four viewport widths and exercises AJAX responses, form submission without a bridge, and disabled JavaScript.
@@ -64,6 +79,6 @@ For a future version, update the version, release date, documentation, checks, t
 
 The build emits a detached .sha256 receipt. Its first line identifies the ZIP and its second line identifies the manifest. Obtain the second digest through a trusted release channel. With trusted tools outside the installation, run:
 
-    python3 tools/verify_release.py dist/larissa_v0.3.6 "$LARISSA_MANIFEST_SHA256"
+    python3 tools/verify_release.py dist/larissa_v0.4.0 "$LARISSA_MANIFEST_SHA256"
 
 The negative test suite derives a local test pin for fixtures only. Follow [the release checklist](docs/release-checklist.md), [security guidance](SECURITY.md) and [contribution guidance](CONTRIBUTING.md).

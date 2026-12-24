@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.3.6 · Validation Foundation · DEV candidate**
+**v0.4.0 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -13,7 +13,7 @@ This is Rigby’s Cloud’s independent approach to verification. Each instituti
 3. **Prioritize by consequence.** Consider what a failure could do to participant safety, confidentiality, data integrity or availability. Check access restrictions and the integrity of the installation before relying on workflow results. Record why any affected function is excluded.
 4. **Choose evidence that answers the question.** A configuration value may narrow the scope of a manual test. A critical workflow can still require a demonstration in an isolated test project. Record any remaining gap even when the related technical check passes.
 
-Larissa does not assign risk scores. The site chooses the scope and documents its rationale outside the module.
+Larissa does not assign risk scores. The site selects risk classifications, records impacts, mitigations and remaining actions in the local library and retains acceptance decisions in its controlled process.
 
 ## Choose an evidence method
 
@@ -24,7 +24,7 @@ Larissa does not assign risk scores. The site chooses the scope and documents it
 | Manual verification | Can a person demonstrate the required behavior? | For `profile/SVC-4`, a designated tester can document delivery to an approved DEV mailbox. Keep address details and message contents out of the evidence. |
 | Documentary evidence | Which controlled record supports the conclusion? | For `profile/SVC-3`, review an authorized job history against the expected schedule. Record a sanitized reference, time window and conclusion. |
 
-Larissa executes the two automated methods. Deferred service entries indicate the method a site can use to close a gap independently. Their automated status remains **Not Verified**. Administrators manage manual work and supporting documents through their own procedures.
+Larissa executes the two automated methods. Deferred service entries indicate the method a site can use to close a gap independently. Their automated status remains **Not Verified**. Record manual and documentary outcomes separately in the requirements revision. Keep the evidence itself and formal review records in institutional storage.
 
 ## Keep three questions separate
 
@@ -38,7 +38,7 @@ Larissa executes the two automated methods. Deferred service entries indicate th
 
 Use the **scoped check ID** when referring to a result. For example, `review/ENV-03` checks the time zone, while `profile/ENV-03` checks database connectivity. A shared fact name can explain why two checks examine the same setting. Counting both does not extend coverage.
 
-Each `requirement_key` is a stable local placeholder for a future mapping. A site can link that key to its own requirement reference in a separate record. Larissa does not import requirements, adjudicate their coverage or certify that a published test suite has been completed.
+In **Validation Requirements**, associate local IDs with scoped checks. The native `requirement_key` remains visible on the evidence. Each library revision captures its original criteria and mappings. A saved packet preserves its assessment even if the institution later changes a criterion. Larissa never updates a verification log to add an association.
 
 For each requirement, keep the expected outcome, risk rationale, evidence method, check or procedure ID, document or run reference, result, limitation and follow-up together. For example, a site might record the following two requirements.
 
@@ -49,7 +49,17 @@ For each requirement, keep the expected outcome, risk rationale, evidence method
 
 These examples contain no executed results.
 
-## Interpret and retain the report
+## Decide what counts as evidence
+
+For each requirement, apply the local scope decision and record why anything is deferred or excluded. Deferred work remains unresolved. A requirement without execution is **Not Run**. A check that lacks sufficient evidence remains **Not Verified**. Both are visible in the RTM. Use **Observed** for readings that support a review without establishing a requirement.
+
+A site may explicitly mark a narrow IQ criterion as an exact automated verification after reviewing the checks. Each check must match the expected result recorded at execution and supply a genuine verification pass. Repeated readings of the same fact earn no additional technical credit. Contradictory current findings require reconciliation. OQ and PQ require local testing or controlled documentary evidence. Record the procedure, execution date, result and evidence reference, then confirm the work and complete local review. Keep deviations open until the response and retest are documented.
+
+In **Validation Reports**, compare a technical baseline separately from earlier criteria. A change in the installed release, a new technical target and a revised institutional acceptance criterion are three distinct facts. Investigate potential regressions and unresolved findings with the owners of affected workflows. The VSR flags incomplete evidence for any open applicable requirement or an empty applicable scope. Coverage describes evidence in the selected scope. It cannot establish regulatory compliance or justify release by itself.
+
+The [validation model](validation-model.md) defines the eight report views, coverage counts, evidence rules and native archives. Record a packet revision for a review milestone and export a controlled copy before the host expires its logs. A later packet or retest gets its own identity.
+
+## Interpret and retain a native verification report
 
 JSON, CSV and printable HTML represent the same run. A repeat export does not create a new test. A retest creates a new run. Preserve the original evidence, since review reminders or historical context can change at export.
 
@@ -72,7 +82,7 @@ Investigate discrepancies and record their effect, action taken and retest refer
 
 ## Scope of this release
 
-The DEV candidate supplies read-only checks, comparison runs and local evidence exports. Requirements management, automated coverage analysis and a broader system inventory remain future work. It provides no remote execution, project automation, infrastructure backup or snapshot controls.
+The DEV candidate supplies read-only checks, comparison runs, a versioned requirements library, local outcome references and validation documents. Independent institutional review remains essential. A broader system inventory remains future work. It provides no remote execution, project automation, infrastructure backup or snapshot controls.
 
 ## Optional reading
 

@@ -1,25 +1,42 @@
-# DEV validation strategy · v0.3.6
+# DEV validation strategy · v0.4.0
 
-Use the [methodology](methodology.md) to plan the review. Save a working copy of the [DEV checklist](DEV-checklist.csv) in local controlled storage. All rows start **Not Verified**. This is a plan for a site trial. Offline fixtures cannot establish compatibility with the local host.
+Use the [methodology](methodology.md) to plan the review. Save a working copy of the [DEV checklist](DEV-checklist.csv) in controlled local storage. **All 26 live DEV activities remain Not Verified.** Record observed outcomes and evidence references only after performing each activity. An offline test result cannot establish compatibility with the institution’s host.
+
+## Rehearse offline
+
+From a source checkout, run `php tools/preview.php /path/to/new-preview-directory` with a new local output directory outside the web root. Review the eight individual documents, evidence appendix, complete packet, JSON and CSV. The fictional example uses 15 requirements and nine simulated dashboard checks. Expect eight passes, one **Not Verified**, six local requirements **Not Run** and an incomplete Validation Summary Report.
+
+This fixture exercises report generation without REDCap. The example template in Control Center contains only illustrative requirements. It has no simulated run, does not use host observations and cannot be activated as a local revision. Never transfer simulated outcomes to site evidence.
 
 ## Prepare the environment
 
-Record the intended use, affected workflows, local change reference, versions and test date. Prioritize access control, integrity of the installed code and reliable evidence handling. Agree on expected outcomes before running the checks. Use a DEV instance isolated from production. Export existing evidence before a version switch.
+Record the intended use, affected workflows, local change reference, versions, test date and expected outcomes before testing. Use DEV isolated from production. Export existing evidence and keep the earlier package, release receipt and settings reference for rollback. Choose a distinct non-sensitive alias. Record the exact environment and alias on the checklist copy. Prepare controlled synthetic procedures and evidence references for any manual testing.
 
 ## Exercise the module
 
 | Checklist | Procedure |
 |---|---|
-| DEV-01 through DEV-03 | Verify the package on each node and review REDCap’s host security scan. Test system-level access, denied project contexts, ordinary user denial, session expiry, authenticated AJAX and the standard form. A rejected request must leave the verification run count unchanged. |
-| DEV-04 and DEV-05 | Compare the dashboard and profile release checks with a blank target, a deliberately different target and, where applicable, a matching target. Change only the module’s expected release. Restore the intended setting before taking a baseline. A readable version should display **Observed**, **Warning** and **Pass** respectively. A missing signal stays **Not Verified**. |
+| DEV-01 through DEV-03 | Verify the package on each node and review REDCap’s host security scan. Test system-level access, denial in project contexts, ordinary user denial, session expiry, authenticated AJAX and the standard dashboard form. A rejected request must leave verification counts unchanged. |
+| DEV-04 and DEV-05 | Compare dashboard and profile release checks with a blank target, a deliberately different target and, where applicable, a matching target. Change only Larissa’s expected release. Restore the intended setting before taking a baseline. A readable version should display **Observed**, **Warning** and **Pass** respectively. A missing signal stays **Not Verified**. |
 | DEV-06 through DEV-08 | Run **Verify module** twice and review integrity and history. Compare the dashboard run with its native log receipt. Allow ten seconds between profile or self-check runs and five seconds between dashboard runs. Use one operator at a time. |
 | DEV-09 and DEV-10 | Compare a full Pre-upgrade baseline with Post-upgrade on the unchanged host before testing a controlled change. Investigate missing checks, unexpected changes and errors. Record policy changes separately from regressions. |
-| DEV-11 and DEV-12 | Reconcile all three export formats for each scope. Confirm repeat exports preserve document identity. Save the evidence, test a DEV version switch when possible and check the earlier results after returning. Reconfirm the release reference and run a fresh baseline. |
+| DEV-11 | Reconcile JSON, CSV and printable HTML for dashboard, profile and self-verification. Confirm repeat exports preserve document identity. Save the run references. Perform DEV-12 together with DEV-26 after saving a packet. |
+| DEV-13 through DEV-15 | Test both new Control Center pages, including missing or invalid form tokens and unauthorized access. Record the existing revision counts. Explore the read-only example, return to the local library and save a plan and a requirement. Verify read-only history and stale edit rejection. |
+| DEV-16 through DEV-18 | Compare the same scoped requirement with missing evidence, an observation and a verified technical match where available. An exact IQ criterion requires an expectation identical to the recorded value and **Reviewed** status. Confirm repeated facts do not inflate coverage. Check isolation using another permitted DEV alias and restore the original labels. |
+| DEV-19 through DEV-21 | Test manual verification and documentary evidence review using controlled procedures. Verify that gaps, deferrals and local risk decisions carry into the assessment. Check the effect of a criteria edit and preserve the earlier result. Record an exception or retest only when it actually occurs. |
+| DEV-22 through DEV-24 | In **Validation Reports**, apply the scope and select retained evidence. Compare the primary run with the recorded baseline and compare two library revisions separately. Trace a requirement through qualification, matrix, risk register and summary. Check individual previews, full packet, structured exports and US Letter printing. Record run counts before and after. |
+| DEV-25 | Save the packet for review. Capture its packet ID, document IDs, scope, library revision, run IDs and exported copies. Change a local criterion in a later revision. Reopen the saved packet through **Packet history** and verify the original acceptance criteria and findings. |
+
+## Exercise rollback and return
+
+Complete DEV-12 and DEV-26 together under the local DEV change procedure. Export the native reports, packet, library revision reference and any independent records first. Preserve the log history. On each node use the retained prior module version under the same `larissa` prefix and restore its corresponding trusted manifest reference. Recheck the earlier version’s own report exports. Versions predating the validation workspace cannot display the new packet events.
+
+Return all nodes to v0.4.0, verify the package and corresponding digest, restore the original labels and confirm the intended settings. Retrieve the previous run, library and saved packet by ID. Compare them with the controlled pre-switch copies before collecting a fresh baseline. Leave an unavailable rollback test **Not Verified** and document why. Do not edit historical log entries to make a comparison succeed.
 
 ## Resolve gaps locally
 
-Keep actual observations and sanitized evidence references in the checklist. For a discrepancy record the impact, action, retest ID and outstanding risk. Preserve both runs. Leave unperformed work **Not Verified** and record the reason. Check the underlying evidence before treating a deferred service as resolved in the site record.
+For each discrepancy, record its impact, corrective action, retest ID and outstanding risk. Preserve both runs. If a procedure was never performed, the packet can show **Not Run** while the checklist activity remains **Not Verified**. Review the underlying evidence before resolving a deferred service in the site record.
 
-For example, verify email delivery using an approved DEV mailbox and review background job history through authorized administrative tools. Use the separate synthetic project plan for any relevant workflow tests. Larissa does not perform those procedures or read project records. Keep credentials, identifiers, participant data and raw logs out of the review material.
+For example, verify email delivery using an approved DEV mailbox or review background job history through authorized administrative tools. Use a separate synthetic project plan for any applicable workflow tests. Larissa does not perform those procedures or read project records. Keep credentials, personal identifiers, participant data and raw logs out of the review material.
 
-Retain the checklist, report references, independent supporting documents and any exception decisions together under local policy. Make the release decision separately. The reports provide technical evidence only. Larissa does not sign or approve validation.
+Retain the checklist, reports, independent supporting documents and exception decisions together under local policy. The institution makes approval and release decisions separately.

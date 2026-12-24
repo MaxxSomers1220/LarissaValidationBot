@@ -82,7 +82,8 @@ final class Controller
         if (!is_string($token) || $token === '') {
             self::problem(403, 'REDCap did not supply a form token. Reopen the module after signing in.'); return;
         }
-        $urls = ['profiles'=>$this->url('profiles.php'), 'dashboard'=>$this->url('dashboard.php'), 'run'=>$this->url('run.php'),
+        $urls = ['requirements'=>$this->url('requirements.php'), 'reports'=>$this->url('reports.php'),
+            'profiles'=>$this->url('profiles.php'), 'dashboard'=>$this->url('dashboard.php'), 'run'=>$this->url('run.php'),
             'export'=>$this->url('export.php'), 'css'=>$this->url('assets/larissa.css')];
         $name = '';
         $script = '';
@@ -116,7 +117,7 @@ final class Controller
 
     public function handle(string $page): void
     {
-        if ($page === 'profiles') {
+        if (in_array($page, ['profiles','requirements','reports'], true)) {
             $method = $_SERVER['REQUEST_METHOD'] ?? '';
             if (!in_array($method, ['GET','POST'], true)) {
                 self::problem(405, 'Use GET or POST.'); return;
@@ -130,6 +131,22 @@ final class Controller
             $token = $this->module->getCSRFToken();
             if (!is_string($token) || $token === '' || headers_sent()) {
                 self::problem(403, 'Unable to initialize the protected form.'); return;
+            }
+            if ($page !== 'profiles') {
+                if (!empty($_FILES)) { self::problem(400, 'File uploads are unavailable.'); return; }
+                require_once __DIR__.'/../validation/Portal.php';
+                $urls = ['css'=>$this->url('validation/workspace.css')];
+                foreach (['requirements','reports','dashboard','profiles'] as $link) $urls[$link]=$this->url($link.'.php');
+                try {
+                    (new Validation\Portal($this->module))->handle($page,$urls,$token,$method==='POST'?$_POST:[],$method==='POST');
+                } catch (Validation\InputError $failure) {
+                    self::problem(422,$failure->getMessage());
+                } catch (\UnexpectedValueException) {
+                    self::problem(422,'Check the module labels, version, service and extension settings.');
+                } catch (\Throwable) {
+                    self::problem(503,'Unable to confirm validation history. Check the External Modules log and retention policy before retrying.');
+                }
+                return;
             }
             require_once __DIR__.'/../profiles/Console.php';
             try { $environment = Profiles\environment($this->module); }

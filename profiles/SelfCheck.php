@@ -5,6 +5,11 @@ use RigbysCloud\LarissaExternalModule\LarissaExternalModule as Module;
 
 // Never take a path from a request or manifest.
 const RELEASE_FILES = [
+    'requirements.php', 'reports.php', 'docs/validation-model.md',
+    'validation/Archive.php', 'validation/EvidenceReader.php', 'validation/Export.php',
+    'validation/Library.php', 'validation/Packet.php', 'validation/Portal.php',
+    'validation/Printer.php', 'validation/Workspace.php', 'validation/examples.json',
+    'validation/print.css', 'validation/workspace.css',
     'docs/methodology.md','lib/Evidence.php',
     'config.json','LarissaExternalModule.php','README.md','dashboard.php','run.php','export.php',
     'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/Dashboard.php',

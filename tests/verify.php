@@ -6,7 +6,7 @@ namespace ExternalModules {
     abstract class AbstractExternalModule
     {
         public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.3.6', $token = 'fixture-only-form-token';
+        public string $db = 'ok', $folder = 'larissa_v0.4.0', $token = 'fixture-only-form-token';
         public int $queries = 0, $reads = 0, $writes = 0;
         public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
         public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }
@@ -39,10 +39,21 @@ namespace ExternalModules {
         public function queryLogs($sql,$params) {
             ++$this->logReads;
             if ($this->failRead) { throw new \Exception('LOG_DEBUG_VALUE'); }
-            if (!str_starts_with($sql,'SELECT log_id, username, lr_run, lr_evidence WHERE message = ?')
+            $archive=in_array($params[0],['Larissa requirements revision','Larissa validation packet'],true);
+            if ($archive) {
+                if (!str_starts_with($sql,'SELECT log_id, lr_run, lr_evidence') ||
+                    !str_contains($sql,'WHERE message = ? AND lr_site = ?') ||
+                    !preg_match('/^[a-f0-9]{64}$/D',$params[1]) ||
+                    !str_ends_with($sql,isset($params[2])?'AND lr_run = ? ORDER BY log_id DESC LIMIT 2':'ORDER BY log_id DESC LIMIT 50')) {
+                    throw new \LogicException('Unscoped validation request.');
+                }
+            } elseif (!str_starts_with($sql,'SELECT log_id, username, lr_run, lr_evidence WHERE message = ?')
                 || !in_array($params[0],['Larissa verification run','Larissa profile verification'],true)) { throw new \LogicException('Unexpected log request.'); }
             $rows = array_filter(array_reverse($this->logs),static function($row) use ($params,$sql) {
                 if ($row['message'] !== $params[0]) { return false; }
+                if (str_contains($sql,'AND lr_site = ?')) {
+                    return $row['lr_site']===$params[1] && (!isset($params[2]) || $row['lr_run']===$params[2]);
+                }
                 if (str_contains($sql,'AND log_id < ?')) { return (int)$row['log_id'] < $params[1]; }
                 if (str_contains($sql,'AND lr_run = ?')) { return $row['lr_run'] === $params[1]; }
                 return true;
@@ -65,7 +76,7 @@ namespace ExternalModules {
 }
 namespace {
     use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, History, Report, Checks, Review};
-    $root = $argv[1] ?? __DIR__.'/../larissa_v0.3.6';
+    $root = $argv[1] ?? __DIR__.'/../larissa_v0.4.0';
     if (!is_file($root.'/config.json')) { fwrite(STDERR, "Pass the path to the extracted module as the first argument.\n"); exit(2); }
     if (($argv[2] ?? '') !== 'unknown') {
         define('REDCAP_VERSION',match($argv[2]??''){'drift'=>'17.3.35','minimum'=>'17.3.5','other'=>'18.1.2',default=>'17.3.34'});
@@ -110,7 +121,7 @@ namespace {
     foreach (['permissions','no-auth-pages','no-auth-ajax-actions','no-csrf-pages','api-actions','crons','project-settings'] as $key) {
         check(!isset($config[$key]),'no '.$key);
     }
-    foreach (['dashboard','run','export','profiles'] as $page) {
+    foreach (['dashboard','run','export','profiles','requirements','reports'] as $page) {
         $method = $page === 'dashboard' ? 'GET' : 'POST';
         check(invoke(null,$page,$method)[0] === 403,'direct '.$page);
         check(invoke($m,$page,'PUT')[0] === 405,'method '.$page);
@@ -387,5 +398,6 @@ namespace {
     }
     require __DIR__.'/portability.php';
     require __DIR__.'/foundation.php';
+    require __DIR__.'/validation.php';
     echo "$n assertions passed\n";
 }

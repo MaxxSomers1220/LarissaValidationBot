@@ -1,5 +1,12 @@
 # Release history
 
+## 0.4.0 · Validation documentation and traceability · DEV candidate
+
+- Added system-level Validation Requirements and Validation Reports pages, a versioned local library, an isolated 15-requirement example, manual and documentary references, and review and retest tracking.
+- Added a shared evidence model and eight printable reports with a register and evidence appendix. A saved revision retains the criteria and findings behind all views. Requirement coverage distinguishes missing work and repeated observations.
+- Added two append-only native log events. Existing verification history and settings are unchanged. Follow the [migration and rollback instructions](docs/validation-model.md). Use a fresh package pin and baseline on DEV.
+- Added offline packet fixtures, archive and access tests, historical replay tests and optional US Letter geometry checks. Live DEV verification is still required.
+
 ## 0.3.6 · Display name update · DEV candidate
 
 The module list, Control Center, verification views and printable reports now use **REDCap Validation and Verification**. The description retains the LARISSA acronym and its expansion. The self-check button is **Verify module**. Existing folder prefixes, identifiers, settings and historical log event names are unchanged. Use the v0.3.6 manifest digest when updating a pinned installation.

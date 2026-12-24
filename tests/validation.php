@@ -1,0 +1,189 @@
+<?php
+// Route, archive and integration checks against the isolated framework double in verify.php.
+use RigbysCloud\LarissaExternalModule\LarissaExternalModule;
+use RigbysCloud\LarissaExternalModule\Validation\{Archive, EvidenceReader, Library, Packet};
+use RigbysCloud\LarissaExternalModule\Profiles as P;
+
+if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
+
+$host=new LarissaExternalModule();
+$site='DEV / Lab';
+$token=['redcap_csrf_token'=>$host->token];
+$submit=static function(string $action,array $fields=[],?string $page=null) use ($host,$site,$token):array {
+    $page??=in_array($action,['save','edit','plan'],true)?'requirements':'reports';
+    return invoke($host,$page,'POST',$fields+['action'=>$action,'site'=>$site,'library_id'=>'']+$token);
+};
+foreach (['requirements'=>'Validation Requirements','reports'=>'Validation Reports'] as $route=>$title) {
+    check(in_array($title,array_column($config['links']['control-center'],'name'),true),'native link '.$title);
+    [$code,$html]=invoke($host,$route);
+    check($code===200 && str_contains($html,$title) && str_contains($html,'Identify this installation') &&
+        !str_contains($html,'>Save as new library revision'), 'unlabelled planning guard '.$route);
+    check(invoke($host,$route,'POST',[])[0]===403,'no form token '.$route);
+    check(invoke($host,$route,'POST',$token,[],['HTTP_SEC_FETCH_SITE'=>'cross-site'])[0]===403,'cross-origin guard '.$route);
+    $_FILES=['upload'=>[]];
+    check(invoke($host,$route,'POST',$token)[0]===400,'upload denied '.$route);
+    $_FILES=[];
+}
+check($submit('plan',['site'=>'Unspecified','plan'=>['scope'=>'Test']])[0]===422,'no unlabelled save');
+$host->settings=['larissa-environment'=>'DEV','larissa-site-code'=>'Lab'];
+[$code,$html]=$submit('edit');
+check($code===200 && substr_count($html,'name="req[checks][]"')===51 && str_contains($html,'name="req[criteria]"'),'complete scoped catalogue');
+[$code,$json]=$submit('json',['library_id'=>'example']);
+$demo=json_decode($json,true,24,JSON_THROW_ON_ERROR);
+check($code===200 && $demo['example'] && $demo['site']==='DEV / DemoLab' && $demo['summary']['not_run']===15 && !$demo['runs'],'read-only empty demonstration');
+check($submit('record',['library_id'=>'example','report_head'=>''])[0]===422 &&
+    $submit('save',['library_id'=>'example'])[0]===422 && !$host->writes && !$host->queries,'no activation or execution');
+$req=['id'=>'IQ-DB','category'=>'IQ','title'=>'=DB readiness','method'=>'Automated verification',
+    'criteria'=>'Read the constant without using tables.','expected'=>'One row with the value 1',
+    'checks'=>['review/DB-01'],'mode'=>'Exact technical criterion','review'=>'Reviewed'];
+[$code,$form]=$submit('save',['req'=>['criteria'=>'token=PRIVATE_VALUE']+$req]);
+check($code===422 && !$host->writes && !str_contains($form,'PRIVATE_VALUE') &&
+    str_contains($form,'=DB readiness') && str_contains($form,'name="original" value=""'),'reject unsafe text and preserve safe fields');
+[$code,$form]=$submit('plan',['plan'=>['scope'=>'Local laboratory','review'=>'token=PRIVATE_VALUE']]);
+check($code===422 && !$host->writes && !str_contains($form,'PRIVATE_VALUE') &&
+    str_contains($form,'Local laboratory'),'unsaved plan fields sanitized');
+check($submit('save',['req'=>['checks'=>['profile/UNKNOWN']]+$req])[0]===422 && !$host->writes,'invented mapping denied');
+check($submit('save',['req'=>$req,'site'=>'DEV / Other'])[0]===422 && !$host->writes,'stale site rejected');
+[$code,$view]=$submit('save',['req'=>$req]);
+check($code===200 && str_contains($view,'Saved library revision 1') && $host->writes===1,'local requirement revision');
+$first=$host->logs[0]['lr_run'];
+check($submit('plan',['plan'=>['scope'=>'Outdated']])[0]===422 && $host->writes===1,'stale form rejected');
+check($submit('plan',['library_id'=>$first,'plan'=>['scope'=>'Control Center IQ','change_reference'=>'CHG-14']])[0]===200,'institutional plan');
+$lib=$host->logs[1]['lr_run'];
+check($submit('save',['req'=>$req,'library_id'=>$first,'original'=>'IQ-DB'])[0]===422,'retained revision read only');
+[$code,$json]=$submit('json',['library_id'=>$lib]);
+$data=json_decode($json,true,24,JSON_THROW_ON_ERROR);
+check($data['rows']['IQ-DB']['status']==='Not Run' && $data['summary']['incomplete'] && $data['scope']==='Control Center IQ','scope before run');
+check($host->queries===0,'administration never probes');
+
+check(invoke($host,'run','POST',runPost($host))[0]===303,'real dashboard path on fake host');
+$review=$host->logs[2]['lr_run'];
+check(invoke($host,'profiles','POST',$token+['action'=>'start','profile'=>'before'])[0]===200,'profile baseline recorded');
+$before=$host->logs[3]['lr_run'];
+// Age synthetic fixtures to exercise normal cooldowns without sleeping.
+$age=static function(int $index) use ($host):void {
+    $run=json_decode($host->logs[$index]['lr_evidence'],true,24,JSON_THROW_ON_ERROR);
+    $run['executed']=gmdate('c',time()-50);
+    $run['started_utc']=gmdate('Y-m-d\TH:i:s\Z',time()-50);
+    $run['sha256']=P\digest($run);
+    $host->logs[$index]['lr_evidence']=json_encode($run,JSON_THROW_ON_ERROR);
+};
+$age(3);
+$host->db='fail';
+check(invoke($host,'profiles','POST',$token+['action'=>'start','profile'=>'after','base'=>$before])[0]===200,'post profile');
+$after=$host->logs[4]['lr_run'];
+$age(4);
+check(invoke($host,'profiles','POST',$token+['action'=>'self'])[0]===200,'module self profile');
+$self=$host->logs[5]['lr_run'];
+$selection=['library_id'=>$lib,'runs'=>['review/'.$review,'profile/'.$after,'self/'.$self],'primary'=>'profile','category'=>'All'];
+$observations=$host->logs;
+$queries=$host->queries;
+[$code,$json]=$submit('json',$selection);
+check($code===200 && !str_contains($json,'mock.operator') && !str_contains($json,$host->token),'redacted JSON selection');
+$data=json_decode($json,true,24,JSON_THROW_ON_ERROR);
+$row=$data['rows']['IQ-DB'];
+check($data['baseline']['id']===$before && $data['runs'][0]['id']===$after && count($data['runs'])===3 &&
+    count($data['runs'][2]['rows'])===10 && count($data['changes'])===32,'original profile comparison and self scope');
+check(array_column($data['changes'],'comparison','scoped_id')['profile/ENV-03']==='Regression','retained regression');
+check($row['evidence'][0]['run_id']===$review && $row['evidence'][0]['requirement_key']==='LAR-REVIEW-DB-01' &&
+    $row['evidence'][0]['status']==='Pass' && $row['evidence'][0]['instance_alias']==='Lab','dashboard evidence association');
+check($row['status']==='Not Verified' && $data['summary']['incomplete'] &&
+    str_contains(implode(' ',$row['gaps']),'profile/ENV-03'),'conflicting current observations block automatic credit');
+check($submit('json',['baseline'=>'review/'.$review]+$selection)[0]===422,'conflicting baseline denied');
+check($submit('preview',['library_id'=>'example']+$selection)[0]===422,'no runs in example');
+check($submit('preview',['code'=>'../bad']+$selection)[0]===422,'unregistered document denied');
+check($submit('record',['report_head'=>'','library_id'=>'']+$selection)[0]===422,'explicit pinned revision on save');
+$single=['library_id'=>$lib,'runs'=>['review/'.$review]];
+foreach (array_merge(['ALL'],Packet::CODES) as $code) {
+    [$status,$html]=$submit('preview',['code'=>$code]+$single);
+    check($status===200 && str_contains($html,'For review') && !str_contains($html,'<script') &&
+        !str_contains($html,'mock.operator') && str_contains($html,'LAR-REVIEW-'.$review),'passive HTML '.$code);
+}
+[$code,$csv]=$submit('csv',$single);
+check($code===200 && str_contains($csv,"\"'=DB readiness\"") && str_contains($csv,'LAR-REVIEW-DB-01') &&
+    !str_contains($csv,$host->token),'CSV mapping and spreadsheet safety');
+check($host->queries===$queries && $host->logs===$observations,'passive previews, rejected requests and exports');
+check($submit('record',['report_head'=>'']+$single)[0]===200,'retain packet');
+$packetId=$host->logs[6]['lr_run'];
+$saved=['packet_id'=>$packetId,'format'=>'json'];
+[$code,$frozen]=$submit('saved',$saved);
+$archive=json_decode($frozen,true,24,JSON_THROW_ON_ERROR);
+check($code===200 && $archive['revision']===1 && $archive['rows']['IQ-DB']['verified'] && $archive['library']['id']===$lib,'frozen verification');
+check($submit('record',['report_head'=>'']+$single)[0]===422 && $host->writes===7,'replay prevention');
+$edit=['criteria'=>'Revised acceptance criterion.']+$req;
+check($submit('save',['req'=>$edit,'original'=>'IQ-DB','library_id'=>$lib])[0]===200,'edit saves new revision');
+$newId=$host->logs[7]['lr_run'];
+$revised=['library_id'=>$newId,'previous_library'=>$lib]+$single;
+[$code,$json]=$submit('json',$revised);
+$updated=json_decode($json,true,24,JSON_THROW_ON_ERROR);
+check($updated['summary']['incomplete'] && !$updated['rows']['IQ-DB']['verified'] && $updated['criteria_changes'] &&
+    $updated['rows']['IQ-DB']['review']==='Pending','changed criteria pending review');
+check($submit('record',['report_head'=>$packetId]+$revised)[0]===200,'second retained packet');
+check($submit('saved',$saved)[1]===$frozen && $host->queries===$queries &&
+    array_slice($host->logs,0,6)===$observations,'immutable original logs and byte-identical historical JSON');
+$host->settings['larissa-site-code']='Different';
+check($submit('json',['site'=>'DEV / Different','runs'=>$single['runs']])[0]===422 &&
+    $submit('saved',['site'=>'DEV / Different']+$saved)[0]===422 &&
+    $submit('view',['site'=>'DEV / Different','library_id'=>$lib])[0]===422,'other instance cannot see revisions or runs');
+$host->settings['larissa-site-code']='Lab';
+$host->settings['larissa-environment']='TEST';
+check($submit('json',['site'=>'TEST / Lab','runs'=>$single['runs']])[0]===422 &&
+    $submit('saved',['site'=>'TEST / Lab']+$saved)[0]===422,'other environment rejected');
+$host->settings['larissa-environment']='DEV';
+$savedLogs=$host->logs;
+unset($host->logs[3]);
+[$code,$out]=$submit('json',$selection);
+$partial=json_decode($out,true,24,JSON_THROW_ON_ERROR);
+check($partial['baseline']===null && !$partial['changes'] && $partial['runs'][0]['baseline']===$before,'expired baseline cannot produce a comparison');
+$host->logs=$savedLogs;
+$host->logs[2]['lr_evidence']='{}';
+[$code,$out]=invoke($host,'reports');
+check($code===200 && str_contains($out,'Packet history') && str_contains($out,$packetId) &&
+    !str_contains($out,'Save packet revision') && $submit('saved',$saved)[1]===$frozen,'independent history despite damaged native run');
+$host->logs=[$host->logs[6]];
+foreach (['json','csv','html'] as $format) {
+    [$code,$result]=$submit('saved',['format'=>$format]+$saved);
+    check($code===200 && str_contains($result,$review) && ($format!=='json' || $result===$frozen),'replay without native history '.$format);
+}
+$host->logs[0]['lr_piece1'][3]='!';
+check($submit('saved',$saved)[0]===503,'corrupt snapshot fails closed');
+$host->logs=[];
+$host->truncate=true;
+check($submit('save',['req'=>$req])[0]===503,'no success for truncated receipt');
+check($host->queries===$queries,'no reporting probe');
+
+// Verify bounded multi-part readback and lookup outside the header window.
+$largeHost=new LarissaExternalModule();
+$libraries=new Archive($largeHost,$site,Archive::LIBRARY);
+$library=Library::plan(Library::initial($site),['scope'=>'Synthetic sizing']);
+for ($i=0;$i<90;++$i) {
+    $id='SIZE-'.$i;
+    $item=['id'=>$id,'title'=>'Archive sizing','criteria'=>'Keep original text','expected'=>'Exact match']+Library::blank();
+    foreach (['description','procedure'] as $field) {
+        $words=[];
+        for ($j=0;$j<28;++$j) {
+            $words[]=strtr(substr(hash('sha256',"$i/$field/$j"),0,20),'0123456789','ghijklmnop');
+        }
+        $item[$field]=implode(' ',$words);
+    }
+    $library['requirements'][$id]=$item;
+}
+$libraries->append($library,'');
+check($largeHost->logs[0]['lr_piece2']!=='-' && $libraries->load($library['id'])===$library,
+    'multi-part snapshot is one verified log entry');
+$hostIndex=new LarissaExternalModule();
+$historyIndex=new Archive($hostIndex,$site,Archive::LIBRARY);
+$revision=Library::initial($site);
+for ($i=0;$i<52;++$i) {
+    $revision=Library::plan($revision,['scope'=>'Test revision '.$i]);
+    $historyIndex->append($revision,$revision['parent']);
+    if (!$i) $oldest=$revision;
+}
+check(count($historyIndex->recent())===50 && $historyIndex->load($oldest['id'])===$oldest,'older library lookup');
+$hostIndex->logs[]=$hostIndex->logs[51];
+try {
+    $historyIndex->recent();
+    check(false,'forked history not rejected');
+} catch (RuntimeException $failure) {
+    check($failure->getMessage()==='Unexpected revision sequence.','forked history rejected');
+}

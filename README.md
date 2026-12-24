@@ -1,6 +1,6 @@
 # REDCap Validation and Verification
 
-**Rigby’s Cloud · v0.3.6 · Confidence in every deployment**
+**Rigby’s Cloud · v0.4.0 · Validation documentation and traceability**
 
 Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**ifecycle **A**ssurance for **R**EDCap **I**ntegrity, **S**ecurity and **S**ystem **A**ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… **L**et’s **A**ctually **R**eview **I**t before **S**omething **S**erious **A**rises. 😉
 
@@ -10,14 +10,27 @@ Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**if
 
 Larissa is a system-level REDCap External Module. It checks its own installation, records read-only observations about one REDCap instance and compares selected results before and after a change. Everything runs locally. The site decides what needs testing, which evidence is sufficient and whether a change can proceed.
 
-The [validation methodology](docs/methodology.md) explains how to choose tests by risk and distinguish **Automated observation**, **Automated verification**, **Manual verification** and **Documentary evidence**. Larissa runs the automated checks. The other methods identify work for the local team. For example, identifying an authentication method leaves sign-in and sign-out behavior for a designated tester to verify.
+The [validation methodology](docs/methodology.md) explains how to choose tests by risk and distinguish **Automated observation**, **Automated verification**, **Manual verification** and **Documentary evidence**. Larissa runs the automated checks. The local team performs manual tests and documentary reviews. Authorized administrators can record their procedure, sanitized outcome and reference IDs. For example, identifying an authentication method leaves sign-in and sign-out behavior for a designated tester to verify.
+
+## Build a validation packet
+
+1. Set a unique **environment and instance alias** in Larissa’s module settings before capturing evidence. These labels are required for the documentation workspace. Dashboard and profile checks still work without them.
+2. Open **Control Center → Validation Requirements**. Save the intended use, validation plan and change reference. Add a local requirement with explicit acceptance criteria and risk rationale. The optional library of 15 examples is read-only and never activates or links to live runs.
+3. Choose the evidence method. Map the scoped checks, or document a local procedure with external evidence IDs. Use sanitized text only. Never enter identifying information, secrets, paths, URLs or research content. Supporting documents stay in the institutional repository.
+4. Collect evidence separately on the dashboard or in verification profiles. Select retained runs for the same installation and release. Preview the matrix and filter to investigate missing results. A configuration observation alone can never demonstrate an operational workflow.
+5. In **Validation Reports**, choose the library revision and qualification scope. Apply the evidence selection, primary run and optional baseline. An earlier requirements revision allows comparison of changed criteria. Preview the complete packet or a single document. Print on US Letter or use the browser’s **Save as PDF**. JSON and CSV preserve structured traceability.
+6. Choose **Save packet revision** to freeze the requirements, evidence, assessments and document identities. Reopen the saved revision from **Packet history** and export it to institutional storage. Viewing and exporting do not execute checks or store new packets.
+
+The packet contains a **Validation Master Plan**, **Installation Qualification**, **Operational Qualification**, **Performance Qualification**, **Requirements Traceability Matrix**, **Risk Assessment**, **Validation Summary Report** and **Change Control and Revalidation Report**, followed by an evidence appendix. The VSR identifies incomplete evidence. All documents remain **For review**. The institution owns validation, risk acceptance, approval and release.
+
+Read the [data model, assessment rules, retention and migration guide](docs/validation-model.md) before using the workspace. Developers can generate the fictional ten-page sample outside REDCap with `php tools/preview.php /tmp/larissa-preview` from the source checkout. Open `packet.html` or any of its individual views. The deployment ZIP omits the simulator.
 
 ## Installation
 
-The display name changed in v0.3.6. Keep the existing `larissa` prefix so REDCap can find the same system settings and retained verification logs. The new package has its own manifest digest.
+The display name changed in v0.3.6. Keep the existing `larissa` prefix so REDCap can find the same system settings and retained verification logs. The new package has its own manifest digest. The upgrade adds two native log event types and requires no schema migration. Old versions ignore the new events.
 
 1. Confirm the destination is DEV, isolated from production. Export evidence before switching versions and keep the previous folder for rollback. For a new installation confirm the prefix larissa is available.
-2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.3.6/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
+2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.4.0/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
 3. In **Control Center → External Modules → Manage** run Module Security Scanning and review findings before activation. Enable **REDCap Validation and Verification** at system level only. Leave project and all-project enablement off. The author email is a pilot placeholder.
 4. Open **REDCap Validation and Verification** as a system administrator. No external service, project, credential, agent, scheduled task, shell access or PHP worker change is required. Administrator actions write only Larissa settings and evidence. The hosting framework may record normal access logs.
 
@@ -46,7 +59,7 @@ For integrity checks LAR-004 and LAR-006, compare the receipt against an indepen
 
 1. Open **Verification profiles and baselines**. Full verification, Pre-upgrade and Post-upgrade each cover 32 definitions. Four deferred services remain Not Verified. The other four profiles cover smaller subsets. Qualification labels describe scope only.
 2. Run Pre-upgrade and export the run. Keep its 24-character ID. After the ten-second cooldown select Post-upgrade with that full baseline. First compare without changing the host. A changed policy is shown separately from a regression. Previous expectations are preserved.
-3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.3.6. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
+3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.4.0. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
 4. Export JSON, CSV and printable HTML. Retain the evidence before local logs expire or you switch versions.
 5. The separate nine-check dashboard controls review reminders. Profile runs do not complete a dashboard review. If recent evidence fails validation, new runs in the affected view pause. Intact entries can still be exported while available. Preserve the native logs and escalate for review. Never edit historical evidence to bypass a check.
 
@@ -62,7 +75,7 @@ Each new report combines the scope and run ID into a stable document ID. All thr
 | Pass or Warning with an explicit release target | Pass or Warning | The installed release matches or differs from the target. |
 | Not Verified | Not Verified | The signal is unavailable or the service requires separate evidence. |
 
-Use the scoped check ID when citing a result. A shared fact name links equivalent readings across views. The `requirement_key` is a placeholder for mapping a check to a local requirement. Keep the actual mapping, manual results, source documents and review decisions in your local process. A report does not grant approval.
+Use the scoped check ID when citing a result. The `requirement_key` identifies the original mapping point. Local requirement IDs remain independent. Shared technical facts can support multiple rows but cannot earn duplicate technical credit. A reviewed exact IQ mapping needs the same expected result as the retained verification and a supported Pass. Missing, conflicting or merely observed evidence leaves the criterion open.
 
 ## First DEV run
 
@@ -91,11 +104,11 @@ Use the scoped check ID when citing a result. A shared fact name links equivalen
 - The checks do not read or change research records. History uses the module log and reads the previous v0.1.0 history setting without rewriting it. Prior runs lack operator information. History availability depends on local log and setting retention. Use approved storage for evidence you need to keep.
 - The dashboard compares site labels, REDCap, PHP, Larissa, the check library, the expected release and the review interval. A mismatch, an unknown REDCap build or elapsed interval calls for a new full run. Earlier results retain the expectations used when captured. Checks run on the node handling the request.
 - The current task list combines the most recent full set with later individual rechecks in the same environment. It considers up to 25 recent native runs plus available legacy entries. If a baseline falls outside this window, run all nine again. Older native pages remain browsable. Change indicators compare the latest available observation for each check in that window.
-- Use one operator at a time. Dashboard runs use a five-second cooldown and stale-form checks. Profile runs use a separate ten-second cooldown. Simultaneous requests can still race. This pilot provides technical observations only. Formal validation, approval, long-term archiving and tamper protection require separate processes.
+- Use one operator at a time. Dashboard runs use a five-second cooldown and stale-form checks. Profile runs use a separate ten-second cooldown. Simultaneous requests can still race. Revision saves reject stale forms. Only one administrator should edit a site’s library or save packets at a time. Formal validation, approval, long-term archiving and tamper protection require separate processes.
 
 ## Scope and future work
 
-This release lays the groundwork for mapping requirements to evidence. Local requirements management, coverage analysis and wider system inventory remain future work. Larissa does not automate project workflows, execute remote tests, take backups, trigger infrastructure snapshots or issue electronic signatures or compliance determinations.
+This version adds site-specific requirements, manual references, risk and gap tracking, revision history and a shared reporting model. The next step is a live DEV trial covering authentication, native log capacity and retention, browser printing and rollback. Concurrent editing controls, bulk import and wider system inventory remain future work. Larissa does not automate project workflows, execute remote tests, take backups, trigger infrastructure snapshots or issue electronic signatures or compliance determinations.
 
 ## Troubleshooting and rollback
 

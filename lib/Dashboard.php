@@ -160,7 +160,9 @@ final class Dashboard
         $out = '<link rel="stylesheet" href="' . $h($urls['css']) . '">'
             . '<section class="larissa-panel" id="lr-panel" aria-labelledby="lr-heading" data-bridge="' . $h($name)
             . '" data-home="' . $h($urls['dashboard']) . '">'
-            . '<div class="lr-head"><div><h2 id="lr-heading">' . $h(Evidence::DISPLAY_NAME) . '</h2><a href="' . $h($urls['profiles']) . '">Verification profiles and baselines →</a><p>REDCap ' . $h($ctx['redcap']) . ' · PHP '
+            . '<div class="lr-head"><div><h2 id="lr-heading">' . $h(Evidence::DISPLAY_NAME) . '</h2><a href="' . $h($urls['profiles']) . '">Verification profiles and baselines →</a>'
+            . ' · <a href="' . $h($urls['requirements']) . '">Validation Requirements</a>'
+            . ' · <a href="' . $h($urls['reports']) . '">Validation Reports</a><p>REDCap ' . $h($ctx['redcap']) . ' · PHP '
             . $h($ctx['php']) . ' · Pilot ' . $h($ctx['module']) . '</p></div>'
             . '<form method="post" action="' . $h($urls['run']) . '" id="larissa-run-form">' . $hidden
             . '<input type="hidden" name="larissa_previous" value="' . $h($state['previous']) . '">'

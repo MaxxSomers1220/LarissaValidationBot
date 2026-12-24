@@ -1,6 +1,6 @@
 <?php
 // Run outside the web root. Pipe synthetic log rows between two isolated PHP processes.
-// php tests/upgrade.php capture /path/to/larissa_v0.3.5 | php tests/upgrade.php verify dist/larissa_v0.3.6
+// php tests/upgrade.php capture /path/to/larissa_v0.3.5 | php tests/upgrade.php verify dist/larissa_v0.4.0
 declare(strict_types=1);
 namespace ExternalModules {
     if (PHP_SAPI !== 'cli') exit;
@@ -49,9 +49,9 @@ namespace RigbysCloud\LarissaExternalModule {
     $context = Review::context($host);
     $history = new History($host);
     $profiles = new Profiles\LogRepository($host);
-    $libraries = ['0.3.4'=>'1.2.0', '0.3.5'=>'1.2.1'];
+    $libraries = ['0.3.4'=>'1.2.0', '0.3.5'=>'1.2.1', '0.3.6'=>'1.2.1'];
     if ($capture) {
-        expect(isset($libraries[LarissaExternalModule::VERSION]), 'Capture using an original 0.3.4 or 0.3.5 package');
+        expect(isset($libraries[LarissaExternalModule::VERSION]), 'Capture using an original 0.3.4, 0.3.5 or 0.3.6 package');
         $history->save(Checks::execute($host, 'ENV-01', $context), []);
         $profiles->transaction(fn($state) => Profiles\record($state, Profiles\environment($host), 'ENV-01', false, ''));
         echo json_encode($host->logs, JSON_THROW_ON_ERROR);
@@ -86,6 +86,15 @@ namespace RigbysCloud\LarissaExternalModule {
             expect(!str_contains($text, 'synthetic.operator'), 'Log operator in export');
         }
     }
+    require_once $root.'/validation/EvidenceReader.php';
+    $reader=new Validation\EvidenceReader($host,'DEV / Trial');
+    $retained=$reader->list(['review/'.$log['lr_run'],'profile/'.$profileId]);
+    expect($retained['review/'.$log['lr_run']]['rows']['review/ENV-01']['expected']===$dashboard['results'][0]['expected'],
+        'Original dashboard expectation changed');
+    $normalized=$retained['profile/'.$profileId];
+    expect($normalized['document_id']===($snapshot['document_id']??'Not recorded') &&
+        $normalized['rows']['profile/ENV-01']['expected']===$snapshot['results'][0]['expected'] &&
+        $normalized['rows']['profile/ENV-01']['actual']===$snapshot['results'][0]['actual'],'Earlier profile attribution lost');
     expect($original === $host->logs, 'Reading or exporting modified the log');
     echo "$source dashboard and profile exports preserved on ".LarissaExternalModule::VERSION."\n";
 }
