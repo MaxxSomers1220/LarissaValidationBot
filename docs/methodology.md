@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.4.0 · Requirements and validation documentation · DEV candidate**
+**v0.4.1 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -55,7 +55,15 @@ For each requirement, apply the local scope decision and record why anything is 
 
 A site may explicitly mark a narrow IQ criterion as an exact automated verification after reviewing the checks. Each check must match the expected result recorded at execution and supply a genuine verification pass. Repeated readings of the same fact earn no additional technical credit. Contradictory current findings require reconciliation. OQ and PQ require local testing or controlled documentary evidence. Record the procedure, execution date, result and evidence reference, then confirm the work and complete local review. Keep deviations open until the response and retest are documented.
 
+## Reassess a change
+
+Before an upgrade, record a unique change reference, affected workflows, review responsibilities, baseline, justification, rollback plan and controlled authorization reference. Save a packet revision for the original scope. Enter only sanitized reference codes and roles. The external record links actual people to the tester, reviewer and authorizing roles. The administrator entering an outcome may be a different person.
+
+After the change, reapply the evidence selection and review historical results one by one. A previous sign-out test is historical when the release or change differs. If authentication behavior may have changed, repeat the controlled procedure and reference fresh evidence. When the site can justify reuse, explain how the change impact, risk and intended use support reliance on the original evidence. Reference a dated external decision. Missing original context calls for an independent check of the underlying record. Retest when there is doubt.
+
 In **Validation Reports**, compare a technical baseline separately from earlier criteria. A change in the installed release, a new technical target and a revised institutional acceptance criterion are three distinct facts. Investigate potential regressions and unresolved findings with the owners of affected workflows. The VSR flags incomplete evidence for any open applicable requirement or an empty applicable scope. Coverage describes evidence in the selected scope. It cannot establish regulatory compliance or justify release by itself.
+
+Read the standalone change report alongside the summary. Reconcile all open local issues, deviations, unassigned actions and technical findings, even when the baseline shows no regressions. Investigate missing comparisons. Retain the implementation, retest and human disposition records in the institutional system. Have another authorized person retrieve the packet and the referenced originals and reconcile the electronic and printable versions. Review the applicable recordkeeping rules and institutional procedures independently.
 
 The [validation model](validation-model.md) defines the eight report views, coverage counts, evidence rules and native archives. Record a packet revision for a review milestone and export a controlled copy before the host expires its logs. A later packet or retest gets its own identity.
 

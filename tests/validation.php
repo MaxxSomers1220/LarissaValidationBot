@@ -121,6 +121,85 @@ check($updated['summary']['incomplete'] && !$updated['rows']['IQ-DB']['verified'
 check($submit('record',['report_head'=>$packetId]+$revised)[0]===200,'second retained packet');
 check($submit('saved',$saved)[1]===$frozen && $host->queries===$queries &&
     array_slice($host->logs,0,6)===$observations,'immutable original logs and byte-identical historical JSON');
+
+// Reassess a recorded local pass through the protected Control Center routes with all three sources selected.
+$cycle=['library_id'=>$newId,'baseline'=>'profile/'.$before]+$selection;
+$manual=['id'=>'OQ-SESSION','title'=>'Session ends','category'=>'OQ','criteria'=>'Sign in after logout.',
+    'expected'=>'Sign-in required','method'=>'Manual verification','review'=>'Reviewed','procedures'=>'TEST-01',
+    'procedure'=>'Sign out and revisit the restricted page.','manual_actual'=>'Sign-in required.',
+    'manual_status'=>'Pass','manual_date'=>gmdate('Y-m-d'),'references'=>'EVID-001','confirm_manual'=>'1',
+    'tester'=>'QA team','owner'=>'Validation lead'];
+$unknownRelease=$data['context']['release']==='Unavailable';
+$priorLogs=$host->logs;
+[$code,$view]=$submit('save',['req'=>$manual]+$cycle);
+if ($unknownRelease) {
+    check($code===422 && $host->logs===$priorLogs,'unknown release cannot bind local evidence');
+    // A local-only plan can still be reviewed without substituting a release version.
+    $cycle=['library_id'=>$newId,'baseline'=>''];
+    [$code,$view]=$submit('save',['req'=>$manual]+$cycle);
+} else {
+    check(str_contains($view,$cycle['baseline']),'manual save retains original comparison');
+}
+check($code===200 && str_contains($view,'Current local evidence'),'manual result saved in known scope');
+$cycle['library_id']=end($host->logs)['lr_run'];
+$change=['change_reference'=>'CHG-15','scope'=>'Session review','justification'=>'Review the updated release.'];
+[$code,$view]=$submit('plan',['plan'=>$change]+$cycle);
+check($code===200 && str_contains($view,'Historical local evidence') &&
+    str_contains($view,'name="baseline" value="'.$cycle['baseline'].'"'),
+    'changed plan keeps selected comparison and flags old evidence');
+$cycle['library_id']=end($host->logs)['lr_run'];
+$editLocal=['original'=>$manual['id']]+$cycle;
+[$code,$view]=$submit('edit',$editLocal);
+check($code===200 && str_contains($view,'name="req[evidence_action]"') &&
+    str_contains($view,'value="keep" selected') && str_contains($view,'value="reuse"') &&
+    str_contains($view,'value="retest"') && str_contains($view,'CHG-14') && str_contains($view,'CHG-15'),
+    'editor distinguishes original context and requires an explicit decision');
+$decision=['evidence_action'=>'reuse','reviewer'=>'QA lead','reviewed_on'=>gmdate('Y-m-d'),
+    'decision_ref'=>'REV-01','reason'=>'The procedure and session behavior are unchanged.','tester'=>'']+$manual;
+$priorLogs=$host->logs;
+foreach (['','token=PRIVATE_VALUE'] as $reason) {
+    [$code,$view]=$submit('save',['req'=>['reason'=>$reason]+$decision]+$editLocal);
+    check($code===422 && $host->logs===$priorLogs && !str_contains($view,'PRIVATE_VALUE') &&
+        str_contains($view,'REV-01') && str_contains($view,'value="reuse" selected'),
+        'rejected reuse retains safe draft fields only');
+}
+[$code,$json]=$submit('json',$cycle);
+$oldResult=json_decode($json,true,24,JSON_THROW_ON_ERROR)['rows']['OQ-SESSION'];
+check($code===200 && $oldResult['manual_status']==='Pass' && $oldResult['status']==='Not Verified' &&
+    !$oldResult['verified'] && $oldResult['local']['state']==='Historical','old local pass receives no current credit');
+[$code,$view]=$submit('save',['req'=>$decision]+$editLocal);
+check($code===200 && str_contains($view,'Reused local evidence') && str_contains($view,'REV-01'),
+    'documented reuse accepted');
+$cycle['library_id']=end($host->logs)['lr_run'];
+$failed=['id'=>'OQ-AUDIT','title'=>'Review audit history','criteria'=>'Expected edit appears in history.',
+    'procedure'=>'Review the history for a synthetic edit.','procedures'=>'TEST-02','references'=>'EVID-002',
+    'expected'=>'Edit visible','manual_actual'=>'Expected edit missing.','manual_status'=>'Fail',
+    'deviation'=>'DEV-123','review'=>'Needs action']+$manual;
+check($submit('save',['req'=>$failed]+$cycle)[0]===200,'separate failed local procedure');
+$cycle['library_id']=end($host->logs)['lr_run'];
+$priorLogs=$host->logs;
+[$code,$view]=$submit('view',$cycle);
+check($code===200 && str_contains($view,'Preview full validation packet') && str_contains($view,'Preview change control report') &&
+    str_contains($view,'DEV-123') && ($unknownRelease ? str_contains($view,'No comparison run') :
+        str_contains($view,'profile/ENV-03') && str_contains($view,$cycle['baseline'])),
+    'report actions and open local and technical findings');
+[$code,$json]=$submit('json',$cycle);
+$assessment=json_decode($json,true,24,JSON_THROW_ON_ERROR);
+$result=$assessment['rows']['OQ-SESSION'];
+check($code===200 && $result['verified'] && $result['local']['state']==='Reused' &&
+    $result['local']['tester']==='QA team' && $result['local']['decision_ref']==='REV-01' &&
+    in_array('OQ-AUDIT',$assessment['findings']['requirements'],true),'reuse preserves attribution alongside open findings');
+foreach (['CHG','ALL'] as $document) {
+    [$code,$html]=$submit('preview',['code'=>$document]+$cycle);
+    check($code===200 && str_contains($html,'REV-01') && str_contains($html,'OQ-AUDIT') &&
+        str_contains($html,'DEV-123') && str_contains($html,'Expected edit missing.') &&
+        str_contains($html,'CHG-15') && ($unknownRelease ? !str_contains($html,$after) :
+            str_contains($html,$before) && str_contains($html,$after)),
+        'comparison and local findings in '.$document);
+}
+check($submit('saved',$saved)[1]===$frozen && $host->queries===$queries && $host->logs===$priorLogs,
+    'passive review leaves both original and current evidence untouched');
+
 $host->settings['larissa-site-code']='Different';
 check($submit('json',['site'=>'DEV / Different','runs'=>$single['runs']])[0]===422 &&
     $submit('saved',['site'=>'DEV / Different']+$saved)[0]===422 &&

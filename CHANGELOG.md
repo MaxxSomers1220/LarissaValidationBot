@@ -1,5 +1,11 @@
 # Release history
 
+## 0.4.1 · Evidence reassessment and change control · DEV candidate
+
+- Bound manual and documentary results to an evidence cycle, scope, REDCap release and baseline. Historical passes require a fresh test or documented reuse. Retained v0.4.0 reports keep their prior assessment and exports.
+- Added explicit retests, tester and reviewer roles, owner and change controls. The two direct report previews share open requirements, deviations, comparison gaps and technical findings across selected sources, including unmapped checks.
+- Extended structured exports and added offline regression, upgrade and layout checks. Review [migration and rollback](docs/validation-model.md#migration-and-rollback) before switching versions. Reassess active work and keep old packet copies.
+
 ## 0.4.0 · Validation documentation and traceability · DEV candidate
 
 - Added system-level Validation Requirements and Validation Reports pages, a versioned local library, an isolated 15-requirement example, manual and documentary references, and review and retest tracking.

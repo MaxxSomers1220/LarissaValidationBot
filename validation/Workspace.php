@@ -11,8 +11,12 @@ final class Workspace
     private const PLAN_LABELS = [
         'scope'=>'Scope title', 'intended_use'=>'Purpose and intended use', 'responsibilities'=>'Responsibilities by role',
         'strategy'=>'Qualification strategy', 'acceptance'=>'Acceptance criteria', 'maintenance'=>'Maintenance and revalidation',
-        'retention'=>'Evidence retention', 'change_control'=>'Change control', 'change_reference'=>'Local change reference',
-        'change_scope'=>'Change scope and impact', 'disposition'=>'Proposed disposition', 'review'=>'Review and follow-up',
+        'retention'=>'Evidence retention', 'change_control'=>'Change control',
+        'change_reference'=>'Local change reference', 'justification'=>'Reason for the change',
+        'change_scope'=>'Change scope and impact', 'implementation'=>'Implementation plan and evidence',
+        'rollback'=>'Rollback plan and recovery evidence', 'review'=>'Review and follow-up',
+        'disposition'=>'Proposed disposition', 'authorization_ref'=>'External authorization record ID',
+        'closure_ref'=>'External closure record ID',
     ];
     private const RESULTS = ['Observed','Pass','Warning','Fail','Error','Not Verified','Not Applicable','Not Run'];
 
@@ -202,10 +206,11 @@ final class Workspace
             $options[$run['kind']][$key] = $label;
             $baseline[$key] = self::KINDS[$run['kind']].' · '.$label;
         }
-        $out = '<details class="lv-card"'.($this->reports ? ' open' : '').'><summary>Scope and retained evidence · '
+        $out = '<details class="lv-card"'.($this->reports && !$selected ? ' open' : '').'><summary>Scope and retained evidence · '
             .count($selected).' runs selected</summary>'.$this->form('view', ['library_id'=>$this->selection['library_id']]
                 + array_fill_keys(array_keys($this->selection), null)).'<p>The site label comes from module settings. Select runs for the same installation and release. '
-            .'Leave a source empty for planning or when evidence is missing.</p><div class="lv-grid">'
+            .'Leave the validation scope blank to use the plan title. Changing the scope, release or baseline can make '
+            .'local results historical. The qualification filter only narrows the list of requirements.</p><div class="lv-grid">'
             .self::choice('site','Environment and instance',[$this->state['site']=>$this->state['site']],$this->state['site'])
             .self::field('scope','Validation scope', $this->packet['scope'],120,'text')
             .self::choice('category','Qualification scope',self::choices(array_merge(['All'],Library::CATEGORIES)), $this->packet['category'])
@@ -224,18 +229,42 @@ final class Workspace
         return $out;
     }
 
+    private function context(): string
+    {
+        $context = $this->packet['context'];
+        $baseline = $context['baseline'] === '' ? 'none selected'
+            : $context['baseline'].' · '.($context['baseline_date'] ?: 'unavailable');
+        $out = '<p class="lv-muted">Change <b>'.self::h($context['change_reference'] ?: 'unspecified').'</b>'
+            .' · REDCap '.self::h($context['release'] ?: 'unspecified').' · Baseline '.self::h($baseline)
+            .' · Evidence cycle '.self::h($context['cycle_id'] ?: 'unassigned').'</p>';
+        if ($context['release'] === 'Unavailable' || ($context['baseline'] !== '' && $context['baseline_date'] === '')) {
+            $out .= '<p class="lv-caution">The release or original baseline is unavailable. Choose identifiable evidence '
+                .'before recording a local result, retest or reuse decision.</p>';
+        }
+        return $out;
+    }
+
     private function summary(): string
     {
         $s = $this->packet['summary'];
         $out = '<section class="lv-summary" aria-label="Evidence coverage"><div class="lv-row"><h3>'
             .self::h($this->packet['scope'] ?: 'Validation scope').'</h3><span>'.self::h($this->packet['category'])
-            .' · '.($this->example ? 'Example' : 'Library revision '.$this->library['revision']).'</span></div><dl class="lv-metrics">';
+            .' · '.($this->example ? 'Example' : 'Library revision '.$this->library['revision']).'</span></div>'
+            .$this->context().'<dl class="lv-metrics">';
         foreach (['applicable'=>'Applicable','verified'=>'Verified','unresolved'=>'Unresolved','deferred'=>'Deferred','not_run'=>'Not run','excluded'=>'Excluded'] as $key=>$label) {
             $out .= '<div><dt>'.$label.'</dt><dd>'.(int)$s[$key].'</dd></div>';
         }
         $out .= '</dl><p class="lv-muted">Deferred and untested requirements count toward unresolved coverage. '
             .'Repeated technical observations count once per fact.</p>';
         if ($s['incomplete']) $out .= '<p class="lv-caution"><b>Validation evidence incomplete.</b> Review gaps and retain follow-up evidence under local procedures.</p>';
+        $historical = array_filter($this->packet['rows'], static fn(array $row) => ($row['local']['state'] ?? '') === 'Historical');
+        if ($historical) {
+            $out .= '<div class="lv-caution lv-row"><div><b>Historical local results · '.count($historical).'</b>'
+                .'<p>Check the original scope, release and baseline. For the same work, reselect the matching evidence above. '
+                .'For a new cycle, retest or document reuse of an eligible pass.</p></div>'
+                .$this->form('view', ['filters[local]'=>'Historical'], 'requirements')
+                .'<button>Review historical results</button></form></div>';
+        }
         return $out.'</section>';
     }
 
@@ -245,9 +274,15 @@ final class Workspace
         $out = '<details class="lv-card"'.($draft?' open':'').'><summary>Validation plan, change control and review</summary>'
             .$this->form('plan', ['scope'=>''])
             .'<p>Enter non-sensitive institutional guidance and references by role. Leave a section blank to flag it for input. '
-            .'Each section allows up to '.Library::PLAN_LIMIT.' bytes. The scope title allows 120 bytes.</p><div class="lv-grid">';
-        foreach (Library::PLAN_FIELDS as $key) {
-            $out .= self::field("plan[$key]", self::PLAN_LABELS[$key], $draft[$key] ?? $this->library['plan'][$key],
+            .'Each section allows up to '.Library::PLAN_LIMIT.' bytes. The scope title allows 120 bytes. '
+            .'Reference authorization and closure records held by your institution.</p>'
+            .'<p class="lv-caution">Changing the scope title, intended use, acceptance criteria, change reference or change scope '
+            .'starts a new evidence cycle. Review previous manual and documentary results before relying on them again. '
+            .'A new change reference clears unchanged implementation, authorization, closure, disposition and review entries.</p>'
+            .'<div class="lv-grid">';
+        foreach (self::PLAN_LABELS as $key=>$label) {
+            if ($key === 'change_reference') $out .= '</div><h4>Local change record</h4><div class="lv-grid">';
+            $out .= self::field("plan[$key]", $label, $draft[$key] ?? $this->library['plan'][$key] ?? '',
                 $key === 'scope' ? 120 : Library::PLAN_LIMIT, $key === 'scope' ? 'text' : 'textarea');
         }
         return $out.'</div><button class="lv-primary">Save plan as new revision</button></form></details>';
@@ -288,9 +323,66 @@ final class Workspace
         return $out;
     }
 
+    private static function localFacts(array $local): string
+    {
+        $out = '';
+        foreach ([
+            'state'=>'Local evidence','original_change'=>'Original change','original_scope'=>'Original scope',
+            'original_release'=>'Original REDCap release','original_baseline'=>'Original baseline',
+            'original_baseline_date'=>'Original baseline date','original_cycle'=>'Original cycle','source_revision'=>'Source revision',
+            'tester'=>'Tester or role','reviewer'=>'Reuse reviewer','reviewed_on'=>'Reuse review date',
+            'decision_ref'=>'Reuse record','reason'=>'Reuse rationale','decision_revision'=>'Decision revision',
+        ] as $key=>$label) {
+            if (($local[$key] ?? '') !== '') $out .= '<dt>'.$label.'</dt><dd>'.self::h($local[$key]).'</dd>';
+        }
+        if ($local['original_cycle'] === '') $out .= '<dt>Original context</dt><dd>Unavailable</dd>';
+        return $out;
+    }
+
+    private function reassessment(string $original, array $draft): string
+    {
+        $source = $this->library['requirements'][$original] ?? null;
+        if (!$source || $source['manual_status'] === 'Not Run') {
+            return '<input type="hidden" name="req[evidence_action]" value="keep">';
+        }
+        $local = $this->state['local'];
+        $options = ['keep'=>'Keep existing evidence or clear result', 'retest'=>'Record a new retest'];
+        if ($source['manual_status'] === 'Pass' && $source['review'] === 'Reviewed' &&
+            $source['deviation'] === '' && $source['exception'] === '') {
+            $options['reuse'] = 'Document reuse of the previous pass';
+        }
+        $historical = $local['state'] === 'Historical';
+        $out = '<div class="lv-notice"><b>'.self::h($local['state']).' result · '
+            .self::h($source['manual_status'].' · '.$source['manual_date']).'</b> · '.self::h(implode(', ', $source['references']))
+            .'<details'.($historical?' open':'').'><summary>Source and prior review</summary><dl class="lv-facts">'
+            .self::localFacts($local).'</dl></details></div>';
+        if ($historical) {
+            $out .= '<p class="lv-caution">Keeping this result preserves its history without verifying this cycle. '
+                .'Only a reviewed pass with no deviations or exceptions is eligible for reuse.</p>';
+        }
+        $out .= self::choice('req[evidence_action]', 'Evidence decision for this scope', $options, $draft['evidence_action'] ?? 'keep')
+            .'<p>For a retest, replace the evidence IDs with fresh references. Record the new result, outcome, date, tester '
+            .'and a new retest reference. The test date must be on or after the prior test and selected baseline. '
+            .'Keep the original procedure and criterion unchanged.</p>';
+        if (!isset($options['reuse'])) return $out;
+        $open = ($draft['evidence_action'] ?? '') === 'reuse'
+            || !empty($draft['reviewer']) || !empty($draft['reviewed_on']) || !empty($draft['reason']) || !empty($draft['decision_ref']);
+        return $out.'<details'.($open?' open':'').'><summary>Reuse only · external review and rationale</summary>'
+            .'<p>To rely on the previous pass, choose reuse above. Keep the original outcome, date and evidence IDs, '
+            .'complete all four fields here, set local review to Reviewed and confirm below. '
+            .'Use a new review ID and a date on or after both the original test and selected baseline. '
+            .'Explain why the original evidence still applies after this change.</p><div class="lv-grid">'
+            .self::field('req[reviewer]', 'Reviewer role or code', $draft['reviewer'] ?? '', 48, 'text')
+            .self::field('req[reviewed_on]', 'Review date (UTC)', $draft['reviewed_on'] ?? '', 10, 'date', 'max="'.gmdate('Y-m-d').'"')
+            .self::field('req[decision_ref]', 'External review record ID', $draft['decision_ref'] ?? '', 48, 'text', 'placeholder="REV-001"')
+            .self::field('req[reason]', 'Reuse rationale (600 bytes)', $draft['reason'] ?? '', 600)
+            .'</div></details>';
+    }
+
     private function editor(array $row): string
     {
         $original = $this->state['original'] ?? $row['id'];
+        $draft = $this->state['evidenceDraft'] ?? [];
         $text = static fn(string $key, string $label, bool $required=false): string =>
             self::field("req[$key]", $label, $row[$key], Library::TEXT_LIMIT, 'textarea', $required?'required':'');
         $select = static fn(string $key, string $label, array $values): string =>
@@ -298,6 +390,7 @@ final class Workspace
         return '<section class="lv-card"><div class="lv-row"><h3>'
             .($original === '' ? 'New requirement' : 'Edit '.self::h($original)).'</h3>'
             .$this->form('view').'<button>Cancel</button></form></div>'
+            .'<p><b>Applied scope</b> · '.self::h($this->packet['scope']).'</p>'.$this->context()
             .'<p class="lv-caution">Use non-sensitive text and local reference codes only. Omit personal details, research data, '
             .'credentials, URLs and file paths. Each note allows up to '.Library::TEXT_LIMIT.' bytes.</p>'
             .$this->form('save', ['original'=>$original])
@@ -318,6 +411,7 @@ final class Workspace
             .$select('method','Verification method',Library::METHODS).$select('mode','Role of mapped checks',Library::MODES)
             .'</div>'.$this->mappings($row['checks']).'</fieldset>'
             .'<fieldset><legend>Manual procedures and documentary evidence</legend>'
+            .$this->reassessment($original, $draft)
             .'<p>Enter up to 16 comma-separated IDs per list, each starting with a letter and up to 48 characters long. '
             .'Keep supporting documents in the institution’s evidence repository.</p><div class="lv-grid">'
             .self::field('req[procedures]','Procedure IDs',implode(', ', $row['procedures']),1024,'text','placeholder="SOP-12, TEST-01"')
@@ -325,14 +419,17 @@ final class Workspace
             .$text('procedure','Test or review procedure').$text('manual_actual','Observed outcome')
             .$select('manual_status','Manual or documentary result', Library::STATUSES)
             .self::field('req[manual_date]','Execution date', $row['manual_date'],10,'date','max="'.gmdate('Y-m-d').'"')
+            .self::field('req[tester]','Tester role or code (required for retests)', $draft['tester'] ?? '', 48, 'text')
+            .$text('retest','Retest reference')
             .'</div><p>For local results, supply both ID lists, procedure, outcome and date. A pass requires local review. '
             .'Before changing a tested criterion or mapping, choose Not Run and clear the outcome and date.</p>'
             .'<label class="lv-check"><input type="checkbox" name="req[confirm_manual]" value="1">'
-            .'<span>I confirm the manual or documentary result and its references apply to this revision. '
+            .'<span>I confirm the recorded result, references and selected evidence decision. '
             .'Required when recording or retaining a local result.</span></label></fieldset>'
             .'<fieldset><legend>Review and follow-up</legend><div class="lv-grid">'
             .$text('deviation','Deviation').$text('exception','Exception').$text('remediation','Remediation reference')
-            .$text('retest','Retest reference').$select('review','Local review status', Library::REVIEWS)
+            .self::field('req[owner]','Responsible role', $draft['owner'] ?? $this->state['owner'] ?? '', 120, 'text')
+            .$select('review','Local review status', Library::REVIEWS)
             .'</div><p>Changes to existing criteria and mappings reset review to Pending.</p></fieldset>'
             .'<button class="lv-primary">Save as new library revision</button></form></section>';
     }
@@ -346,10 +443,13 @@ final class Workspace
             'remaining'=>'Residual risk and actions','mode'=>'Role of checks','checks'=>'Mapped checks','procedures'=>'Procedure IDs',
             'procedure'=>'Procedure','references'=>'External evidence IDs','manual_date'=>'Manual execution date',
             'manual_actual'=>'Manual outcome','limitations'=>'Limitations','deviation'=>'Deviation','exception'=>'Exception',
-            'remediation'=>'Remediation','retest'=>'Retest',
+            'remediation'=>'Remediation','retest'=>'Retest','owner'=>'Responsible role',
         ] as $key=>$label) {
-            $value = is_array($row[$key]) ? implode(', ', $row[$key]) : $row[$key];
+            $value = is_array($row[$key] ?? null) ? implode(', ', $row[$key]) : ($row[$key] ?? '');
             if ($value !== '') $out .= '<dt>'.$label.'</dt><dd>'.self::h($value).'</dd>';
+        }
+        if ($row['local']) {
+            $out .= '<dt>Recorded local result</dt><dd>'.self::h($row['manual_status']).'</dd>'.self::localFacts($row['local']);
         }
         foreach ($row['evidence'] as $e) {
             $out .= '<dt>'.self::h($e['scoped_id']).'</dt><dd>'.self::h($e['display_status'].' · '.$e['verification_method'])
@@ -372,11 +472,13 @@ final class Workspace
         foreach ([
             'category'=>['Qualification',Library::CATEGORIES], 'applicability'=>['Applicability',Library::APPLICABILITY],
             'risk'=>['Risk',Library::RISKS], 'method'=>['Verification method',Library::METHODS], 'status'=>['Result',self::RESULTS],
+            'local'=>['Local evidence',['Current','Historical','Retested','Reused']],
         ] as $key=>[$label,$options]) {
             $value = $input[$key] ?? '';
             if (!in_array($value,$options,true)) $value = '';
             $out .= self::choice("filters[$key]", $label, [''=>'All'] + self::choices($options), $value);
-            if ($value !== '') $rows = array_filter($rows, static fn(array $r) => $r[$key] === $value);
+            if ($value !== '') $rows = array_filter($rows, static fn(array $r) =>
+                ($key === 'local' ? ($r['local']['state'] ?? '') : $r[$key]) === $value);
         }
         if ($search !== '') {
             $rows = array_filter($rows, static function(array $r) use ($search): bool {
@@ -396,27 +498,80 @@ final class Workspace
                 : 'No matching requirements. Check your scope and filters.';
             return $out.'<p class="lv-notice">'.$empty.'</p>';
         }
-        foreach ($rows as $id=>$row) {
-            $status = self::h($row['status']);
-            $out .= '<article class="lv-result"><div class="lv-row"><h4><code>'.self::h($id).'</code> '.self::h($row['title'])
-                .'</h4><span class="lv-status" data-status="'.$status.'">'.$status.'</span></div>'
-                .'<p class="lv-muted">'.self::h(implode(' · ', [$row['category'],$row['applicability'],'Risk '.$row['risk'],
-                    $row['method'],'Review '.$row['review']])).'</p>';
-            if ($row['gaps']) $out .= '<p class="lv-caution">'.self::h(implode(' ', $row['gaps'])).'</p>';
-            $out .= $this->requirementDetails($row);
-            if ($this->editable) {
-                $out .= $this->form('edit', ['original'=>$id]).'<button>Edit '.self::h($id).'</button></form>';
-            }
-            $out .= '</article>';
-        }
+        foreach ($rows as $row) $out .= $this->requirementCard($row);
         return $out;
+    }
+
+    private function requirementCard(array $row): string
+    {
+        $id = $row['id'];
+        $status = self::h($row['status']);
+        $meta = [$row['category'],$row['applicability'],'Risk '.$row['risk'],$row['method'],'Review '.$row['review']];
+        if ($this->reports || $row['owner'] !== '') $meta[] = 'Owner '.($row['owner'] ?: 'unassigned');
+        $out = '<article class="lv-result"><div class="lv-row"><h4><code>'.self::h($id).'</code> '.self::h($row['title'])
+            .'</h4><span class="lv-status" data-status="'.$status.'">'.$status.'</span></div>'
+            .'<p class="lv-muted">'.self::h(implode(' · ', $meta)).'</p>';
+        if ($this->reports) $out .= '<p>'.self::h($row['actual']).'</p>';
+        if ($row['gaps']) $out .= '<p class="lv-caution">'.self::h(implode(' ', $row['gaps'])).'</p>';
+        if ($row['local']) {
+            $out .= '<p><b>'.self::h($row['local']['state']).' local evidence</b> · '
+                .self::h($row['manual_status'].' recorded '.$row['manual_date']).'</p>';
+        }
+        $out .= $this->requirementDetails($row);
+        if ($this->editable) {
+            $out .= $this->form('edit', ['original'=>$id], 'requirements').'<button>Edit '.self::h($id).'</button></form>';
+        }
+        return $out.'</article>';
+    }
+
+    private function previewButtons(): string
+    {
+        $comparison = $this->packet['baseline']
+            ? 'Compare the primary run with its baseline and review open findings across all selected evidence.'
+            : 'Review open findings. Select a primary run and a matching baseline for a technical comparison.';
+        return '<div class="lv-previews">'
+            .$this->form('preview', ['code'=>'ALL'])
+            .'<button class="lv-primary" formtarget="_blank">Preview full validation packet</button>'
+            .'<p>Open all eight documents, the register and the supporting evidence appendix.</p></form>'
+            .$this->form('preview', ['code'=>'CHG'])
+            .'<button class="lv-primary" formtarget="_blank">Preview change control report</button>'
+            .'<p>'.$comparison.'</p></form></div>';
+    }
+
+    private function findings(): string
+    {
+        $findings = $this->packet['findings'];
+        $unresolved = array_intersect_key($this->packet['rows'], array_flip($findings['requirements']));
+        $out = '<section class="lv-card"><h3>Change control review</h3>'
+            .'<p class="lv-muted">Review local results and all selected technical sources, including checks without a requirement mapping. '
+            .'A single finding can affect multiple requirements.</p>';
+        foreach ($findings['comparison_gaps'] as $gap) {
+            $out .= '<p class="lv-caution">'.self::h($gap).'</p>';
+        }
+        $followUp = array_filter($this->packet['rows'], static fn(array $r) =>
+            $r['deviation'] !== '' || $r['exception'] !== '' || $r['remediation'] !== '' || $r['retest'] !== '');
+        $out .= '<details><summary>Unresolved requirements · '.count($unresolved)
+            .' &nbsp; | &nbsp; Requirements with follow-up history · '.count($followUp).'</summary>';
+        foreach ($unresolved + $followUp as $row) $out .= $this->requirementCard($row);
+        $out .= '</details><details><summary>Technical findings · '.count($findings['technical']).'</summary>';
+        foreach ($findings['technical'] as $item) {
+            $status = self::h($item['display_status']);
+            $out .= '<article class="lv-result"><div class="lv-row"><h4><code>'.self::h($item['scoped_id']).'</code> '
+                .($item['primary'] ? 'Primary' : 'Supporting').' source</h4>'
+                .'<span class="lv-status" data-status="'.$status.'">'.$status.'</span></div>'
+                .'<p class="lv-muted">'.self::h($item['document_id']).' · '
+                .self::h(implode(', ', $item['requirements']) ?: 'No mapping in scope').'</p>'
+                .'<p>Expected · '.self::h($item['expected']).'<br>Actual · '.self::h($item['actual']).'</p></article>';
+        }
+        return $out.'</details></section>';
     }
 
     private function reportsView(): string
     {
         $out = '<section class="lv-card"><div class="lv-row"><h3>Document preview</h3><span class="lv-status">For review</span></div>'
-            .'<p>Previews use the applied scope and evidence. In the new tab, print on US Letter or choose Save as PDF. '
-            .'JSON and CSV include the full traceability context. Previewing and downloading leave the archive unchanged.</p>';
+            .$this->previewButtons()
+            .'<p class="lv-muted">Previews use the applied scope and evidence. In the new tab, print on US Letter or choose Save as PDF. '
+            .'Previewing and downloading leave the archive unchanged.</p>';
         if (!$this->example) {
             $out .= '<dl class="lv-facts">';
             foreach ($this->packet['runs'] as $index=>$run) {
@@ -428,10 +583,13 @@ final class Workspace
             if ($this->packet['previous_library'] !== '') $out .= '<dt>Previous library</dt><dd>'.self::h($this->packet['previous_library']).'</dd>';
             $out .= '</dl>';
         }
-        $out .= $this->form('').'<div class="lv-pick">'
+        $out .= '<details><summary>Individual documents and structured exports</summary>'
+            .'<p>JSON and CSV include the full traceability context for the selected view.</p>'
+            .$this->form('').'<div class="lv-pick">'
             .self::choice('code','Document or packet',self::DOCUMENTS,'ALL')
             .'<button class="lv-primary" name="action" value="preview" formtarget="_blank">Preview and print</button>'
-            .'<button name="action" value="json">JSON</button><button name="action" value="csv">CSV</button></div></form></section>';
+            .'<button name="action" value="json">JSON</button><button name="action" value="csv">CSV</button></div></form></details></section>';
+        $out .= $this->findings();
         if ($this->example) return $out;
         if ($this->library['id'] !== '') {
             $out .= '<section class="lv-card"><h3>Retain the complete packet</h3>'
@@ -467,6 +625,8 @@ final class Workspace
                 .'<br>Packet ID <code>'.self::h($info['id']).'</code> · Summary <code>'.self::h($info['document_id']).'</code></li>';
         }
         return '<section class="lv-card"><h3>Packet history</h3><p>Open a saved revision using its original scope and evidence.</p>'
+            .'<p class="lv-caution">Saved packets keep the assessment rules used when created. For packets from v0.4.0, '
+            .'reassess prior local passes and reconcile the full list of findings in a new preview before relying on them.</p>'
             .($options ? $this->savedForm($options).'<details><summary>Recent packet identifiers</summary><ul>'.$rows.'</ul></details>'
                 : '<p class="lv-muted">No recent packets available.</p>')
             .'<details><summary>Find an earlier packet by ID</summary>'.$this->savedForm([]).'</details></section>';

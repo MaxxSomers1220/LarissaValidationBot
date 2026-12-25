@@ -5,6 +5,7 @@ namespace RigbysCloud\LarissaExternalModule\Validation;
 use RigbysCloud\LarissaExternalModule\Facts;
 
 require_once __DIR__.'/../lib/Facts.php';
+require_once __DIR__.'/LocalEvidence.php';
 
 /** Only local, fixed form guidance can be shown to users. Never display host exceptions. */
 final class InputError extends \InvalidArgumentException {}
@@ -22,10 +23,13 @@ final class Library
     public const REVIEWS = ['Pending','Reviewed','Needs action'];
     public const STATUSES = ['Not Run','Pass','Fail','Warning','Not Verified','Error'];
     public const MODES = ['Supporting only','Exact technical criterion'];
-    public const PLAN_FIELDS = [
+    private const PRIOR_PLAN_FIELDS = [
         'scope','intended_use','responsibilities','strategy','acceptance','maintenance',
         'retention','change_control','change_reference','change_scope','disposition','review'
     ];
+
+    public const PLAN_FIELDS = [...self::PRIOR_PLAN_FIELDS,
+        'justification','implementation','rollback','authorization_ref','closure_ref'];
 
     private const FIELDS = [
         'id','title','description','source','reference','criteria','rationale','impact','mitigation',
@@ -36,6 +40,8 @@ final class Library
         'category'=>self::CATEGORIES, 'applicability'=>self::APPLICABILITY, 'risk'=>self::RISKS,
         'method'=>self::METHODS, 'review'=>self::REVIEWS, 'manual_status'=>self::STATUSES, 'mode'=>self::MODES
     ];
+    public const DEFINITION = ['title','description','source','reference','category','applicability',
+        'criteria','method','procedure','procedures','checks','expected','mode'];
     private const MAPPINGS = ['checks','procedures','references'];
 
     public static function initial(string $site): array
@@ -68,7 +74,7 @@ final class Library
         $library['revision'] = $data['revision']??null;
         $library['created'] = $data['created']??null;
         $library['id'] = substr(hash('sha256', $site."\n".$bytes), 0, 24);
-        $library['plan'] = $data['plan'];
+        $library['plan'] = $data['plan'] + $library['plan'];
         foreach ($data['requirements'] as $row) {
             if (!is_array($row) || !is_string($row['id']??null) || isset($library['requirements'][$row['id']])) {
                 throw new InputError('The example requirements are invalid.');
@@ -216,15 +222,25 @@ final class Library
     {
         $next = self::next($library);
         $next['plan'] = self::sections($input + $library['plan']);
+        $next['cycle'] = LocalEvidence::cycle($library,$next);
+        // Do not carry implementation or approval references into a different change by default.
+        if ($next['plan']['change_reference']!==$library['plan']['change_reference']) {
+            foreach (['authorization_ref','closure_ref','implementation','disposition','review'] as $field) {
+                if (($library['plan'][$field]??'')===$next['plan'][$field]) $next['plan'][$field]='';
+            }
+        }
         return $next;
     }
 
     /** A complete submitted form replaces one row. Omitted checkbox lists are empty. */
-    public static function save(array $library, array $input, string $originalId, array $catalogue): array
+    public static function save(array $library, array $input, string $originalId, array $catalogue, array $selection=[]): array
     {
         $next = self::next($library);
         $confirm = ($input['confirm_manual']??'')==='1';
         unset($input['confirm_manual']);
+        $hasOwner=array_key_exists('owner',$input);
+        $extra=LocalEvidence::fields($input);
+        $input=array_diff_key($input,array_flip(LocalEvidence::INPUT));
         $req = self::requirement($input);
         $id = $req['id'];
         $old = $library['requirements'][$id]??null;
@@ -241,8 +257,9 @@ final class Library
             throw new InputError('Confirm the manual evidence for this revision and use a date no later than today in UTC.');
         }
         if ($old) {
-            foreach (['category','applicability','criteria','method','procedure','procedures','checks','references','expected','mode'] as $key) {
+            foreach ([...self::DEFINITION,'references'] as $key) {
                 if ($old[$key]===$req[$key]) continue;
+                if ($key==='references' && $extra['evidence_action']==='retest') continue;
                 if ($old['manual_status']!=='Not Run' && $req['manual_status']!=='Not Run') {
                     throw new InputError('Clear the previous manual status, outcome and date before changing a criterion or procedure. Record new evidence on the resulting revision.');
                 }
@@ -251,12 +268,27 @@ final class Library
             }
         }
         $next['requirements'][$id] = $req;
+        $next['plan']=self::sections($library['plan']);
+        $next['cycle']=LocalEvidence::cycle($library,$next);
+        if (!$hasOwner) $extra['owner']=$next['cycle']['owners'][$id]??'';
+        $next['cycle']=LocalEvidence::record($next,$req,$old,$extra,$selection);
         return $next;
     }
 
     private static function labelled(string $site): bool
     {
         return str_contains($site,' / ') && !str_starts_with($site, Facts::UNLABELLED.' / ');
+    }
+
+    /** Read earlier plan shapes without filling in fields on archived libraries. */
+    private static function validPlan(array $library): bool
+    {
+        $plan=$library['plan'];
+        $expected=self::sections($plan);
+        if (!array_key_exists('cycle',$library) && array_keys($plan)===self::PRIOR_PLAN_FIELDS) {
+            $expected=array_intersect_key($expected,$plan);
+        }
+        return $expected===$plan;
     }
 
     /** Validate the retained revision in isolation from today's catalogue and policy. */
@@ -266,7 +298,7 @@ final class Library
         if (!Facts::validSite($site)) throw new InputError('Unknown requirement site.');
         $initial = self::initial($site);
         if ($library===$initial) return;
-        if (array_diff_key($library,$initial) || array_diff_key($initial,$library)
+        if (array_diff_key($library,$initial,['cycle'=>true]) || array_diff_key($initial,$library)
             || !is_int($library['revision']) || $library['revision']<1 || !is_bool($library['example'])
             || (!$library['example'] && !self::labelled($site))
             || !is_string($library['id']) || !preg_match('/^[a-f0-9]{24}$/D',$library['id'])
@@ -275,7 +307,7 @@ final class Library
             || !is_string($library['created']) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/D',$library['created'])
             || gmdate('Y-m-d\TH:i:s\Z',(int)strtotime($library['created']))!==$library['created']
             || !is_array($library['requirements']) || count($library['requirements'])>self::MAX_REQUIREMENTS
-            || !is_array($library['plan']) || self::sections($library['plan'])!==$library['plan']) {
+            || !is_array($library['plan']) || !self::validPlan($library)) {
             throw new InputError('The requirement revision is malformed.');
         }
         foreach ($library['requirements'] as $id=>$r) {
@@ -288,5 +320,6 @@ final class Library
                 if ($r[$key]!==$value) throw new InputError('An archived requirement field is malformed.');
             }
         }
+        if (array_key_exists('cycle',$library)) LocalEvidence::validate($library);
     }
 }

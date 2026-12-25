@@ -9,11 +9,11 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 # Fixed release date keeps ZIP timestamps independent of the local checkout.
-RELEASE_DATE = (2026, 12, 24, 0, 0, 0)
+RELEASE_DATE = (2026, 12, 25, 0, 0, 0)
 FILES = (
     "requirements.php", "reports.php", "docs/validation-model.md",
     "validation/Archive.php", "validation/EvidenceReader.php", "validation/Export.php",
-    "validation/Library.php", "validation/Packet.php", "validation/Portal.php",
+    "validation/Library.php", "validation/LocalEvidence.php", "validation/Packet.php", "validation/Portal.php",
     "validation/Printer.php", "validation/Workspace.php", "validation/examples.json",
     "validation/print.css", "validation/workspace.css",
     "profiles/SelfCheck.php",

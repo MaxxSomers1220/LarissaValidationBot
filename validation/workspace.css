@@ -51,6 +51,8 @@
 #larissa-v :is(.lv-caution,.lv-notice) {margin-top:12px; padding:10px 14px; border-left:4px solid #38759a; background:var(--wash)}
 #larissa-v :is(.lv-caution,[role=alert]) {background:#fff4e4; color:#823d08; border-color:#d68829}
 #larissa-v .lv-summary {background:var(--wash); border-color:transparent; box-shadow:none}
+#larissa-v .lv-summary .lv-caution>div {flex:1 1 360px}
+#larissa-v .lv-summary>.lv-muted {margin-top:6px}
 #larissa-v .lv-metrics {
     display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); margin:14px 0;
     background:white; border-radius:4px; font-variant-numeric:tabular-nums;
@@ -82,10 +84,15 @@
 #larissa-v button:hover {background:var(--wash); border-color:var(--blue)}
 #larissa-v button.lv-primary {color:white; background:var(--blue); border-color:var(--blue)}
 #larissa-v button.lv-primary:hover {background:var(--ink)}
+#larissa-v .lv-previews {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px}
+#larissa-v .lv-previews form {padding:14px 16px; background:var(--wash); border-radius:5px}
+#larissa-v .lv-previews button {width:100%; font-size:15px; padding-block:12px}
+#larissa-v .lv-previews p {margin-top:10px}
 #larissa-v .lv-pick {align-items:end}
 #larissa-v .lv-pick label {flex:1 1 300px}
 #larissa-v .lv-grid {display:grid; gap:14px 18px; grid-template-columns:repeat(2,minmax(0,1fr))}
 #larissa-v .lv-filters {grid-template-columns:repeat(3,minmax(0,1fr))}
+#larissa-v .lv-filters>label:first-child {grid-column:1/-1}
 #larissa-v label {display:block; font-size:13px; font-weight:600; color:var(--ink)}
 #larissa-v :is(input:not([type=checkbox],[type=hidden]),textarea,select) {
     display:block; width:100%; max-width:100%; min-height:38px; margin-top:4px; border:1px solid #97acbc;
@@ -111,7 +118,7 @@
 @container (max-width:560px) {
     #larissa-v :is(.lv-card,.lv-result,.lv-summary) {padding:12px}
     #larissa-v h1 {font-size:23px}
-    #larissa-v :is(.lv-grid,.lv-facts) {grid-template-columns:1fr}
+    #larissa-v :is(.lv-grid,.lv-facts,.lv-previews) {grid-template-columns:1fr}
     #larissa-v .lv-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
     #larissa-v .lv-facts {gap:4px}
     #larissa-v .lv-facts dt:not(:first-child) {margin-top:10px}

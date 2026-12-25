@@ -7,6 +7,7 @@ use RigbysCloud\LarissaExternalModule\Evidence;
 /** One immutable assessment for all views. No framework, configuration or execution calls. */
 final class Packet
 {
+    private const VERSION='0.4.1';
     public const CODES=['VMP','IQ','OQ','PQ','RTM','RISK','VSR','CHG','EVID'];
 
     public static function build(array $library,array $runs=[],?array $baseline=null,string $scope='',
@@ -21,7 +22,6 @@ final class Packet
             if ($previousLibrary['site']!==$site || $previousLibrary['example']!==$example ||
                 $previousLibrary['revision']>=$library['revision']) throw new InputError('Select an earlier revision for the same site.');
         }
-        $scope=Library::plain($scope,120) ?: ($library['plan']['scope'] ?: 'Scope requires institutional input');
         $evidence=$kinds=[];
         foreach ($runs as $run) {
             self::assertRun($run,$site);
@@ -40,12 +40,16 @@ final class Packet
             }
         }
 
+        $context=LocalEvidence::context($library,$scope,$runs,$baseline);
+        $scope=$context['scope'];
         $rows=$used=$facts=[];
-        $summary=array_fill_keys(['applicable','verified','unresolved','deferred','not_run','excluded','observed','facts'],0);
+        $summary=array_fill_keys(['applicable','verified','unresolved','deferred','not_run','excluded','observed','facts','historical'],0);
         foreach ($library['requirements'] as $id=>$req) {
             if ($category!=='All' && $req['category']!==$category) continue;
             $linked=array_values(array_intersect_key($evidence,array_flip($req['checks'])));
-            [$status,$actual,$gaps]=self::assess($req,$linked);
+            $local=LocalEvidence::describe($library,$req,$context);
+            $owner=$library['cycle']['owners'][$id]??'';
+            [$status,$actual,$gaps]=self::assess($req,$linked,$local);
             $unique=array_unique(array_column($linked,'fact'));
             if ($req['applicability']!=='Not Applicable') foreach ($unique as $key) $facts[$key]=true;
             // A contradictory reading from another selected scope needs investigation.
@@ -69,7 +73,9 @@ final class Packet
                 }
             }
             $verified=$status==='Pass';
-            $rows[$id]=$req+['status'=>$status,'actual'=>$actual,'evidence'=>$linked,'gaps'=>$gaps,'verified'=>$verified];
+            $rows[$id]=$req+['status'=>$status,'actual'=>$actual,'evidence'=>$linked,'gaps'=>$gaps,'verified'=>$verified,
+                'local'=>$local,'owner'=>$owner];
+            if (($local['state']??'')==='Historical') ++$summary['historical'];
             if ($req['applicability']==='Not Applicable') { ++$summary['excluded']; continue; }
             ++$summary['applicable'];
             if ($verified) ++$summary['verified'];
@@ -81,16 +87,17 @@ final class Packet
         $summary['unresolved']=$summary['applicable']-$summary['verified'];
         $summary['incomplete']=!$summary['applicable'] || $summary['unresolved']>0;
         $changes=self::changes($runs[0]??null,$baseline,$rows);
+        $findings=self::findings($rows,$runs,$baseline,$changes);
         $criteria_changes=self::criteriaChanges($previousLibrary,$library,$category);
         $previous_library=$previousLibrary['id']??'';
         // Stable identities across formats and previews of the same selections.
-        $id=substr(hash('sha256',json_encode([$library,$runs,$baseline,$scope,$category,$previous_library,$revision],JSON_THROW_ON_ERROR)),0,24);
+        $id=substr(hash('sha256',json_encode([self::VERSION,$library,$runs,$baseline,$scope,$category,$previous_library,$revision],JSON_THROW_ON_ERROR)),0,24);
         $documents=[];
         foreach (self::CODES as $code) $documents[$code]='LAR-'.($example?'SAMPLE-':'').$code.'-'.$id;
         $created=gmdate('c');
         return ['schema'=>1,'document_status'=>'For review','approval'=>'No approval or release authorization',
-            'renderer_version'=>'0.4.0']+compact('id','revision','created','scope','category','site','example',
-            'library','runs','baseline','rows','summary','changes','documents','previous_library','criteria_changes');
+            'renderer_version'=>self::VERSION]+compact('id','revision','created','scope','category','site','example',
+            'library','context','runs','baseline','rows','summary','findings','changes','documents','previous_library','criteria_changes');
     }
 
     private static function assertRun(array $run,string $site): void
@@ -108,7 +115,7 @@ final class Packet
         }
     }
 
-    private static function assess(array $req,array $linked): array
+    private static function assess(array $req,array $linked,array $local): array
     {
         if ($req['applicability']==='Not Applicable') return ['Not Applicable','Excluded by site',[]];
         if ($req['applicability']==='Deferred') return ['Not Verified','Deferred',['Deferred by site. Record a follow-up decision.']];
@@ -118,6 +125,11 @@ final class Packet
         $manual=in_array($req['method'],[Evidence::MANUAL,'Documentary evidence review'],true);
         if ($manual) {
             $status=$req['manual_status'];
+            if (($local['state']??'')==='Historical') {
+                $gaps[]=$status==='Pass'
+                    ? 'Prior evidence only. Retest or document why the original result applies to this change and scope.'
+                    : 'Historical finding. Review the impact and document a retest in this cycle.';
+            }
             if ($status==='Not Run') $gaps[]='Local procedure or document review has not been performed.';
             if (!$req['procedures'] || $req['procedure']==='') $gaps[]='Document the local procedure and its identifier.';
             if (!$req['references']) $gaps[]='Retain an external evidence reference.';
@@ -156,6 +168,35 @@ final class Packet
         return [$gaps?'Not Verified':'Pass',$actual,$gaps];
     }
 
+    /** One register for the summary, standalone change report and exports. Keep technical
+     * observations separate from the count of qualified requirements. */
+    private static function findings(array $rows,array $runs,?array $baseline,array $changes): array
+    {
+        $requirements=$technical=$comparison_gaps=$mapping=[];
+        foreach ($rows as $id=>$row) {
+            if (!$row['verified'] && $row['applicability']!=='Not Applicable') $requirements[]=$id;
+            foreach ($row['checks'] as $check) $mapping[$check][]=$id;
+        }
+        foreach ($runs as $i=>$run) {
+            foreach ($run['rows'] as $check=>$item) {
+                if (in_array($item['display_status'],['Warning','Fail','Error','Not Verified'],true)) {
+                    $technical[]=$item+['requirements'=>$mapping[$check]??[],'primary'=>$i===0];
+                }
+            }
+        }
+        if (!$runs) $comparison_gaps[]='No comparison run selected. Technical impact has not been evaluated.';
+        elseif (!$baseline) $comparison_gaps[]=($runs[0]['baseline']!==''
+            ? 'Original baseline unavailable · '.$runs[0]['baseline'] : 'No baseline selected').'. Changes cannot be assessed.';
+        else {
+            foreach ($changes as $change) {
+                if (in_array($change['comparison'],['Outside current scope','New in scope','Library changed · review comparability'],true)) {
+                    $comparison_gaps[]=$change['scoped_id'].' · '.$change['comparison'].'. Assess the impact separately.';
+                }
+            }
+        }
+        return compact('requirements','technical','comparison_gaps');
+    }
+
     private static function criteriaChanges(?array $prior,array $current,string $category): array
     {
         if (!$prior) return [];
@@ -166,7 +207,7 @@ final class Packet
             if ($category!=='All' && ($before[$id]['category']??'')!==$category && ($after[$id]['category']??'')!==$category) continue;
             if (!isset($before[$id])) { $out[]=$id.' added to the library'; continue; }
             if (!isset($after[$id])) { $out[]=$id.' removed from scope'; continue; }
-            foreach (['expected','criteria','category','applicability','method','mode','checks','procedures','procedure','references','risk'] as $key) {
+            foreach ([...Library::DEFINITION,'references','risk'] as $key) {
                 $old=$before[$id][$key]; $new=$after[$id][$key];
                 if ($old!==$new) $out[]=$id.' · '.$key.' · '.(is_array($old)?implode(', ',$old):$old).' → '.(is_array($new)?implode(', ',$new):$new);
             }

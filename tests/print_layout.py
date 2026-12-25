@@ -48,17 +48,33 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
     parser.add_argument('--stress', type=Path)
+    parser.add_argument('--change', type=Path)
     args = parser.parse_args()
-    full = check(args.directory / 'packet.html', 10)
+    full = check(args.directory / 'packet.html', 11)
     assert 'Validation evidence remains incomplete' in full
     for name in ('VMP', 'IQ', 'OQ', 'PQ', 'RTM', 'RISK', 'VSR', 'CHG', 'EVID'):
-        single = check(args.directory / f'{name}.html', 1)
+        single = check(args.directory / f'{name}.html', 2 if name == 'CHG' else 1)
         assert f'LAR-SAMPLE-{name}' in single and f'LAR-SAMPLE-{name}' in full
+        if name in ('CHG', 'VSR'):
+            for marker in ('Validation evidence remains incomplete', '8 verified', '7 unresolved',
+                           'review/WEB-01', 'R-06', 'R-10', 'R-11', 'R-12', 'R-13', 'R-14', 'R-15'):
+                assert marker in single, (name, "Missing finding", marker)
+        if name == 'CHG':
+            for marker in ('DEMO-CHG-042', '17.3.33', '17.3.34', 'MAN-OQ-02', 'DOC-IQ-01',
+                           'Unresolved requirements', 'Review and disposition'):
+                assert marker in single, ("Missing change detail", marker)
+    if args.change:
+        text = check(args.change)
+        for marker in ('OQ-LOGOUT', 'OQ-AUDIT', 'IQ-RECOVERY', 'DEV-123', 'Quality lead',
+                       'INV-07', 'Historical', 'Reused', 'REVIEW-22', 'TEST-001', 'TEST-002',
+                       '1 verified', '2 unresolved', 'Validation evidence remains incomplete'):
+            assert marker in text, ('Missing change rehearsal detail', marker)
     if args.stress:
         text = check(args.stress)
         for name, count in [('ROLE', 140), ('STEP', 75)]:
             for index in range(1, count+1):
                 assert f'{name}{index:03}' in text, (name, index)
         for index in range(1, 52):
-            assert text.count(f'profile/LAYOUT-{index:02}-'+'x'*52) == 2, ("Mapping missing", index)
+            # Each mapping appears in IQ, RTM and the standalone change register.
+            assert text.count(f'profile/LAYOUT-{index:02}-'+'x'*52) == 3, ("Mapping missing", index)
         assert 'Original baseline unavailable' in text and '22dec268f91c40a6b7120041' in text

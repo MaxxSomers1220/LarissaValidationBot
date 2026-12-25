@@ -4,7 +4,7 @@ namespace RigbysCloud\LarissaExternalModule\Profiles;
 use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 require_once __DIR__.'/../lib/Evidence.php';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 
 function environment(\RigbysCloud\LarissaExternalModule\LarissaExternalModule $module): array
 {

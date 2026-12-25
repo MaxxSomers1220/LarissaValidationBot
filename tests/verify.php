@@ -6,7 +6,7 @@ namespace ExternalModules {
     abstract class AbstractExternalModule
     {
         public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.4.0', $token = 'fixture-only-form-token';
+        public string $db = 'ok', $folder = 'larissa_v0.4.1', $token = 'fixture-only-form-token';
         public int $queries = 0, $reads = 0, $writes = 0;
         public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
         public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }
@@ -76,7 +76,7 @@ namespace ExternalModules {
 }
 namespace {
     use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, History, Report, Checks, Review};
-    $root = $argv[1] ?? __DIR__.'/../larissa_v0.4.0';
+    $root = $argv[1] ?? __DIR__.'/../larissa_v0.4.1';
     if (!is_file($root.'/config.json')) { fwrite(STDERR, "Pass the path to the extracted module as the first argument.\n"); exit(2); }
     if (($argv[2] ?? '') !== 'unknown') {
         define('REDCAP_VERSION',match($argv[2]??''){'drift'=>'17.3.35','minimum'=>'17.3.5','other'=>'18.1.2',default=>'17.3.34'});

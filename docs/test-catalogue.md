@@ -1,4 +1,4 @@
-# Test catalogue · 0.4.0
+# Test catalogue · 0.4.1
 
 IDs are scoped to each table. Some observations overlap. Each mapping key identifies one local check for future requirements mapping. It does not establish coverage or approval.
 
@@ -13,7 +13,7 @@ Optional PHP extensions and API or survey flags are observations until the site 
 | review/ENV-01 | REDCap release | Automated observation or Automated verification | Read the REDCAP_VERSION constant. | Detect release or compare with configured target | A version match does not establish patch status or approval. | LAR-REVIEW-ENV-01 |
 | review/ENV-02 | PHP runtime | Automated verification | Compare PHP_VERSION_ID with the module minimum. | PHP 8.0 or later | This is only the module minimum. Check the REDCap and vendor support policies separately. | LAR-REVIEW-ENV-02 |
 | review/ENV-03 | Time zone | Automated verification | Resolve the active PHP time zone and read the current UTC offset. | A resolvable time zone and offset | Confirm the zone against local policy. This does not test clock synchronization. | LAR-REVIEW-ENV-03 |
-| review/EM-01 | Module identity | Automated verification | Read the directory name through the External Module Framework. | larissa_v0.4.0 | Identifies the running folder only. It does not verify file integrity. | LAR-REVIEW-EM-01 |
+| review/EM-01 | Module identity | Automated verification | Read the directory name through the External Module Framework. | larissa_v0.4.1 | Identifies the running folder only. It does not verify file integrity. | LAR-REVIEW-EM-01 |
 | review/DB-01 | Database connectivity | Automated verification | Run SELECT 1 AS probe through the framework. | One row with the value 1 | No database tables are read. Replication, writes and failover are outside this check. | LAR-REVIEW-DB-01 |
 | review/WEB-01 | HTTPS signal | Automated verification | Inspect only the HTTPS server flag. | HTTPS reported by PHP | A load balancer may terminate TLS upstream. Confirm browser TLS and the trusted proxy configuration separately. | LAR-REVIEW-WEB-01 |
 | review/WEB-02 | Secure cookie setting | Automated verification | Read session.cookie_secure for this request. | Enabled | REDCap or an upstream service may override the cookie. Inspect the delivered cookie separately. | LAR-REVIEW-WEB-02 |

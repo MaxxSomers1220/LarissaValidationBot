@@ -113,6 +113,7 @@ final class Portal
             return;
         }
         $editing=$planDraft=null;
+        $evidenceDraft=[];
         $message='';
         $error=false;
         if (!$baseline && ($runs[0]['baseline']??'')!=='') {
@@ -136,7 +137,7 @@ final class Portal
             if (empty($input[$action==='save'?'req':'plan'])) throw new InputError('The submitted form was empty.');
             if ($original!=='' && !isset($library['requirements'][$original])) throw new InputError('Choose an available requirement.');
             try {
-                $new=$action==='save' ? Library::save($library,$input['req'],$original,$catalogue)
+                $new=$action==='save' ? Library::save($library,$input['req'],$original,$catalogue,compact('scope','runs','baseline'))
                     : Library::plan($library,$input['plan']);
             } catch (InputError $failure) {
                 http_response_code(422);
@@ -144,6 +145,7 @@ final class Portal
                 $message=$failure->getMessage().' Nothing was saved. Review all fields before resubmitting.';
                 if ($action==='save') {
                     $editing=Library::draft($input['req'],false);
+                    $evidenceDraft=LocalEvidence::fields($input['req'],true);
                     if ($original!=='') $editing['id']=$original;
                 } else {
                     $planDraft=Library::draft($input['plan'],true);
@@ -171,8 +173,11 @@ final class Portal
                 $libraries[]=['id'=>$item['id'],'revision'=>$item['revision'],'created'=>$item['created'],'scope'=>$item['plan']['scope']];
             }
         }
+        $local=isset($library['requirements'][$original]) ?
+            LocalEvidence::describe($library,$library['requirements'][$original],$packet['context']) : [];
+        $owner=$library['cycle']['owners'][$original]??'';
         $state=compact('page','urls','csrf','site','configured','message','error','library','libraries','latest',
-            'catalogue','packets','packet','input','editing','original','planDraft')+['runs'=>array_values($available)];
+            'catalogue','packets','packet','input','editing','original','planDraft','evidenceDraft','local','owner')+['runs'=>array_values($available)];
         self::show($state);
     }
 

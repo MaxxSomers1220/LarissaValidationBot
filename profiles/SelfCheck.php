@@ -7,7 +7,7 @@ use RigbysCloud\LarissaExternalModule\LarissaExternalModule as Module;
 const RELEASE_FILES = [
     'requirements.php', 'reports.php', 'docs/validation-model.md',
     'validation/Archive.php', 'validation/EvidenceReader.php', 'validation/Export.php',
-    'validation/Library.php', 'validation/Packet.php', 'validation/Portal.php',
+    'validation/Library.php', 'validation/LocalEvidence.php', 'validation/Packet.php', 'validation/Portal.php',
     'validation/Printer.php', 'validation/Workspace.php', 'validation/examples.json',
     'validation/print.css', 'validation/workspace.css',
     'docs/methodology.md','lib/Evidence.php',

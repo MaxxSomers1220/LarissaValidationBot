@@ -1,4 +1,4 @@
-# Architecture · v0.4.0
+# Architecture · v0.4.1
 
 Larissa runs in a single REDCap installation. The entry class checks authentication, system context, module enablement and super-user status before dispatch. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
 
@@ -17,8 +17,9 @@ The Control Center links **Validation Requirements** and **Validation Reports** 
 | `Portal.php` | Routes a fixed set of form actions. Selects the site, library revision, available runs and comparisons. A saved packet opens directly from the archive with its original associations. |
 | `Workspace.php` and `workspace.css` | Render the administrator forms, searches, coverage counts, gaps and history. Filters narrow the visible list. Qualification scope determines which requirements appear in the assessment. |
 | `Library.php` | Validates the plan, requirement IDs, check mappings, procedures, external reference codes and local review data. A save creates a new revision. `examples.json` is a separate, read-only template with 15 unapproved examples. |
+| `LocalEvidence.php` | Records original procedure outcomes and separate applicability decisions in the next library snapshot. Compares the active change, scope, release and baseline with the stored context. The server resolves provenance from validated selections. |
 | `EvidenceReader.php` | Reads existing dashboard, profile and self-verification snapshots. Normalizes provenance, expected and actual values, raw and display statuses, methods, limitations, scoped IDs and mapping keys. The current check catalogue is available for authoring. |
-| `Packet.php` | Joins one library revision to zero or more selected runs. Evaluates requirements and gaps once, counts coverage and separates technical comparisons from edits to criteria. |
+| `Packet.php` | Joins one library revision to zero or more selected runs. Evaluates requirements and gaps once, counts coverage and separates technical comparisons from edits to criteria. Supplies a shared register of unresolved requirements, current technical findings and missing comparisons to the Control Center, summary, change report and exports. |
 | `Printer.php`, `print.css` and `Export.php` | Render the eight documents, evidence appendix and complete packet from one assessment. JSON and CSV include the reconciliation context. Browser printing provides US Letter PDF output. |
 | `Archive.php` | Appends and reads site-specific library revisions and packet snapshots through native External Module logs. |
 
