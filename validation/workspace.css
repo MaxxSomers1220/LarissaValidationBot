@@ -42,7 +42,7 @@
 }
 #larissa-v :is(details.lv-card,.lv-result) {padding-block:12px}
 #larissa-v :is(.lv-card,.lv-result,details[open],form,fieldset) > *+*:not([type=hidden]) {margin-top:12px}
-#larissa-v form > input[type=hidden]+*:not([type=hidden]) {margin-top:0}
+#larissa-v form > input[type=hidden]+*:not([type=hidden],.lv-result) {margin-top:0}
 #larissa-v .lv-result .lv-muted {margin-top:5px}
 #larissa-v :is(.lv-muted,footer) {
     display:block; color:var(--quiet); font-size:13px; font-variant-numeric:tabular-nums; font-weight:400;

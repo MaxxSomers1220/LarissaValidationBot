@@ -2,9 +2,9 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule\Validation;
 
-use RigbysCloud\LarissaExternalModule\Facts;
+use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 
-require_once __DIR__.'/../lib/Facts.php';
+require_once __DIR__.'/../lib/Evidence.php';
 require_once __DIR__.'/LocalEvidence.php';
 
 /** Only local, fixed form guidance can be shown to users. Never display host exceptions. */
@@ -55,9 +55,12 @@ final class Library
 
     public static function blank(): array
     {
+        static $row;
+        if (isset($row)) return $row;
         $row = array_fill_keys(self::FIELDS, '');
         foreach (self::CHOICES as $key=>$values) $row[$key] = $values[0];
-        return $row + array_fill_keys(self::MAPPINGS, []);
+        $row += array_fill_keys(self::MAPPINGS, []);
+        return $row;
     }
 
     /** Read-only, versioned example template. There are no example execution records in the module. */
@@ -88,6 +91,7 @@ final class Library
     /** Reject obvious sensitive input. Only non-sensitive local notes and opaque references belong here. */
     public static function plain(string $value, int $limit=self::TEXT_LIMIT): string
     {
+        if ($value==='') return '';
         $value = str_replace("\r\n", "\n", $value);
         if (strlen($value)>$limit) throw new InputError('A text field exceeds its byte limit.');
         if (preg_match('/[\x00-\x09\x0b-\x1f\x7f\p{Cf}]/u', $value)!==0
@@ -282,9 +286,9 @@ final class Library
         return $next;
     }
 
-    private static function labelled(string $site): bool
+    public static function labelled(string $site): bool
     {
-        return str_contains($site,' / ') && !str_starts_with($site, Facts::UNLABELLED.' / ');
+        return Facts::validSite($site) && str_contains($site,' / ') && !str_starts_with($site, Facts::UNLABELLED.' / ');
     }
 
     /** Read earlier plan shapes without filling in fields on archived libraries. */
@@ -308,9 +312,9 @@ final class Library
         if (array_diff_key($library,$initial,['cycle'=>true]) || array_diff_key($initial,$library)
             || !is_int($library['revision']) || $library['revision']<1 || !is_bool($library['example'])
             || (!$library['example'] && !self::labelled($site))
-            || !is_string($library['id']) || !preg_match('/^[a-f0-9]{24}$/D',$library['id'])
+            || !Evidence::validId($library['id'])
             || ($library['revision']===1 ? $library['parent']!=='' :
-                (!is_string($library['parent']) || !preg_match('/^[a-f0-9]{24}$/D',$library['parent']) || $library['parent']===$library['id']))
+                (!Evidence::validId($library['parent']) || $library['parent']===$library['id']))
             || !is_string($library['created']) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/D',$library['created'])
             || gmdate('Y-m-d\TH:i:s\Z',(int)strtotime($library['created']))!==$library['created']
             || !is_array($library['requirements']) || count($library['requirements'])>self::MAX_REQUIREMENTS

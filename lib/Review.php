@@ -10,11 +10,6 @@ final class Review
         'site'=>'Environment', 'target'=>'Expected release', 'days'=>'Review interval (days)'
     ];
 
-    public static function version($v): bool
-    {
-        return Facts::version($v);
-    }
-
     public static function context(LarissaExternalModule $m): array
     {
         $policy = Facts::policy($m);
@@ -23,7 +18,7 @@ final class Review
         if (!in_array($days, ['0','7','30','90',0,7,30,90], true)) {
             throw new \UnexpectedValueException('Invalid module configuration.');
         }
-        return ['redcap'=>Checks::release(), 'php'=>Checks::phpRelease(), 'module'=>LarissaExternalModule::VERSION,
+        return ['redcap'=>Facts::release(), 'php'=>Facts::phpRelease(), 'module'=>LarissaExternalModule::VERSION,
             'library'=>Checks::LIBRARY, 'days'=>(int)$days] + $policy;
     }
 
@@ -48,7 +43,7 @@ final class Review
         return $issues;
     }
 
-    public static function full(array $run): bool
+    private static function full(array $run): bool
     {
         return count($run['results']) === count(Checks::DEFINITIONS)
             && !array_diff_key(Checks::DEFINITIONS, $run['results']);
@@ -63,11 +58,8 @@ final class Review
         foreach ($runs as $run) {
             $reasons = self::differences($run, $current, $now);
             if ($reasons) { break; }
-            foreach ($run['results'] as $id=>$result) {
-                if (isset(Checks::DEFINITIONS[$id]) && !isset($latest[$id])) {
-                    $latest[$id] = $result + ['run'=>$run['id']];
-                }
-            }
+            // Newest first. Partial runs override the same checks in an older full run.
+            $latest += array_intersect_key($run['results'], Checks::DEFINITIONS);
             if (self::full($run)) { $full = $run; break; }
         }
         $tasks = [];
@@ -105,7 +97,6 @@ final class Review
         }
         $title = !$runs ? 'First run' : (!$full ? 'Revalidation required' : ($tasks ? 'Review required' : 'Full check set current'));
         if ($uncertain) { $title = $full ? 'History needs review' : 'Revalidation required'; }
-        return ['title'=>$title, 'tasks'=>$tasks, 'latest'=>$latest, 'full'=>$full,
-            'reasons'=>$reasons, 'uncertain'=>$uncertain];
+        return compact('title','tasks','full','reasons');
     }
 }

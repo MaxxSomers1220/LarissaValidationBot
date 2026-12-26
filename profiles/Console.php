@@ -1,8 +1,8 @@
 <?php
 namespace RigbysCloud\LarissaExternalModule\Profiles;
-use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
+use RigbysCloud\LarissaExternalModule\{Download, Evidence, Facts};
 require_once __DIR__.'/Store.php';
-require_once __DIR__.'/Report.php';
+require_once __DIR__.'/../lib/Download.php';
 
 function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string $actionUrl='',string $home=''): void
 {
@@ -16,20 +16,19 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
         if (isset($post[$field]) && !is_string($post[$field])) {http_response_code(400); return;}
     }
 
-    $site=$env['site']??'Unspecified';
+    $site=$env['site']??Facts::UNLABELLED;
     $message='';
-    $reference=(string)($post['base']??'');
-    $selected=(string)($post['history']??'');
-    $profile=(string)($post['profile']??'quick');
+    $reference=$post['base']??'';
+    $selected=$post['history']??'';
+    $profile=$post['profile']??'quick';
     $action=$post['action']??'';
-    $formats=['json'=>'application/json','csv'=>'text/csv','html'=>'text/html'];
     $write=$action==='self'||$action==='start'||isset(library()[$action]);
     if ($action==='lookup') { $selected=trim($post['lookup']??''); $reference=''; }
     if ($write) $selected='';
     if ($action==='self') $reference='';
     if ($action==='start' && !isset(PROFILES[$profile])) { http_response_code(400); return; }
-    if (($selected!=='' && !validProfileId($selected)) || ($reference!=='' && !validProfileId($reference)) ||
-        (($action==='lookup'||isset($formats[$action])) && $selected==='')) {
+    if (($selected!=='' && !Evidence::validId($selected)) || ($reference!=='' && !Evidence::validId($reference)) ||
+        (($action==='lookup'||isset(Download::TYPES[$action])) && $selected==='')) {
         http_response_code(400);
         echo 'Enter the 24 lowercase hexadecimal characters of a profile run ID.';
         return;
@@ -57,30 +56,31 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
     $run=$selected!=='' ? ($history[$selected]??null) : reset($history);
     if ($selected!=='' && !$run) {
         $message='Run unavailable. Verify the ID and check local log retention.';
-        if (isset($formats[$action])) {
+        if (isset(Download::TYPES[$action])) {
             http_response_code(404);
             echo $message;
             return;
         }
     }
-    if ($run && $action==='lookup') {
-        $reference=compatible($run,$mock,false,$site)?$selected:'';
-        $message=$reference!==''?'Run found and selected for comparison.':'Run found. View or export this evidence. It cannot be a comparison baseline.';
-    }
-    if ($run && isset($formats[$action])) {
-        header('Content-Type: '.$formats[$action].'; charset=utf-8');
-        header('Content-Disposition: attachment; filename="larissa-'.$run['run_id'].'.'.$action.'"');
-        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-        echo report($run,$action);
+    if ($run && isset(Download::TYPES[$action])) {
+        Download::send($run['run_id'],$action,report($run,$action),false);
         exit;
+    }
+    $labels=$baselines=[];
+    foreach ($history as $key=>$item) {
+        $labels[$key]=escape($item['executed'].' · '.$item['profile'].' · '.$item['scenario'].' · '.($item['site']??'Unlabelled'));
+        if (compatible($item,$mock,false,$site)) $baselines[$key]=$labels[$key];
+    }
+    if ($run && $action==='lookup') {
+        $reference=isset($baselines[$selected])?$selected:'';
+        $message=$reference!==''?'Run found and selected for comparison.':'Run found. View or export this evidence. It cannot be a comparison baseline.';
     }
     $results=array_column($run['results']??[],null,'id');
     $counts=array_count_values(array_map(fn($r)=>displayStatus($r),$results));
     $changes=array_count_values(array_column($results,'comparison'));
-    $label=fn($r)=>escape($r['executed'].' · '.$r['profile'].' · '.$r['scenario'].' · '.($r['site']??'Unlabelled'));
     ?>
 <style>
-#lar{max-width:1080px;margin:32px auto;font:15px/1.55 system-ui;color:#19334a;background:#f2f6f9;padding:3%;border-radius:16px}
+#lar{max-width:1080px;margin:32px auto;font:15px/1.55 system-ui;color:#19334a;background:#f2f6f9;padding:3%;border-radius:16px;overflow-wrap:anywhere}
 #lar header,#lar article,#lar nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 #lar header{background:#12334d;color:white;padding:28px;border-radius:12px}
 #lar strong{font-size:clamp(22px,3vw,30px);display:block;color:inherit}
@@ -88,19 +88,17 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 #lar button,#lar select{background:white;border:1px solid #bcceda;padding:8px 14px;border-radius:7px;color:#174765;cursor:pointer;font:inherit}
 #lar button:hover,#lar header button{background:#08786f;color:white}
 #lar article,#lar nav{padding:16px;background:white;border-bottom:1px solid #dde6ed}
-#lar nav{margin:18px 0;border-radius:10px}
+#lar nav{margin:18px 0;border-radius:10px;gap:10px}
 #lar details,#lar header div{flex:1;min-width:190px}#lar header div:first-child{flex:3 1 400px}
-#lar summary{cursor:pointer;font-weight:600}
+#lar summary{cursor:pointer;font-weight:600;line-height:1.9}
 #lar span{background:#edf2f6;padding:4px 10px;border-radius:15px;font-size:13px}
 #lar [data-s=Pass]{background:#cff4e7;color:#086351}
 #lar [data-s=Warning]{background:#fff0ca;color:#855200}
-#lar [data-s=Fail],#lar [data-s=Error]{background:#ffe2dc;color:#942919}
+#lar [data-s=Fail],#lar [data-s=Error],#lar [data-s=Regression]{background:#ffe2dc;color:#942919}
 #lar h2{font:600 21px system-ui;margin:24px 0 14px}
-</style>
-<style>
-#lar nav{gap:10px}#lar select{max-width:100%}#lar [data-s=Regression]{background:#fee1dc;color:#912b27}
+#lar select,#lar label{max-width:100%}
 #lar .metric{flex:1;border-left:3px solid #149184;padding-left:12px}
-#lar summary{line-height:1.9}#lar label{max-width:100%}#lar input{max-width:100%;box-sizing:border-box;padding:8px;border:1px solid #bcceda;border-radius:6px}#lar{overflow-wrap:anywhere}
+#lar input{max-width:100%;box-sizing:border-box;padding:8px;border:1px solid #bcceda;border-radius:6px}
 #lar article>span:first-of-type:not([data-s]){max-width:min(100%,32em);border-radius:6px}
 #lar button[value=start]{background:#08786f;color:white}
 </style>
@@ -134,17 +132,17 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 <?php if ($mock): ?><label>Scenario<br><select name="scenario"><?php foreach (SCENARIOS as $s): ?><option <?=$s===$env['scenario']?'selected':''?>><?=$s?></option><?php endforeach ?></select></label><?php endif ?>
 <label>Profile<br><select name="profile"><?php foreach (PROFILES as $key=>$title): ?><option value="<?=$key?>" <?=$profile===$key?'selected':''?>><?=$title?> · <?=count(scope($key))?></option><?php endforeach ?></select></label>
 <label>Compare with<br><select name="base"><option value="">No baseline</option>
-<?php foreach ($history as $key=>$item): if (!compatible($item,$mock,false,$site)) continue; ?><option value="<?=$key?>" <?=$reference===$key?'selected':''?>><?=$label($item)?></option><?php endforeach ?></select></label>
+<?php foreach ($baselines as $key=>$label): ?><option value="<?=$key?>" <?=$reference===$key?'selected':''?>><?=$label?></option><?php endforeach ?></select></label>
 <button name="action" value="start" <?=$paused?'disabled':''?>>Run profile</button></nav>
 <?php if ($history): ?>
 <h2>Evidence archive</h2>
-<nav><select name="history" aria-label="Saved runs"><?php foreach ($history as $key=>$item): ?>
-<option value="<?=$key?>" <?=$item===$run?'selected':''?>><?=$label($item)?></option>
+<nav><select name="history" aria-label="Saved runs"><?php foreach ($labels as $key=>$label): ?>
+<option value="<?=$key?>" <?=$key===($run['run_id']??null)?'selected':''?>><?=$label?></option>
 <?php endforeach ?></select><button name="action" value="view">View</button>
-<?php foreach ($formats as $type=>$_): ?><button name="action" value="<?=$type?>"><?=$type==='html'?'Printable HTML':strtoupper($type)?></button><?php endforeach ?></nav>
+<?php foreach (Download::TYPES as $type=>$_): ?><button name="action" value="<?=$type?>"><?=$type==='html'?'Printable HTML':strtoupper($type)?></button><?php endforeach ?></nav>
 <?php endif ?>
 <?php if ($run): ?>
-<h2><?=$label($run)?></h2>
+<h2><?=$labels[$run['run_id']]?></h2>
 <?php if (isset($run['document_id'])): ?>
 <p><?=escape($run['document_id'])?> · Revision <?=escape($run['document_revision'])?> · <?=escape($run['document_status'])?></p>
 <?php endif ?>
@@ -162,17 +160,22 @@ Library <?=escape($run['library'])?> · REDCap <?=escape($run['redcap'])?> · Ru
 </details><span data-s="<?=escape($r['status'])?>"><?=escape($r['status'])?></span></article>
 <?php endforeach ?>
 </form><?php return; endif ?>
-<?php if ($run && !compatible($run,$mock,false,$site)): ?>
+<?php if ($run && !isset($baselines[$run['run_id']])): ?>
 <p>Historical snapshot. Download the report above for its original check definitions.</p>
 </form><?php return; endif ?>
+<?php
+$checks=library($env);
+$filters=array_unique(array_merge(array_keys($counts),array_keys($changes),array_column($checks,2)));
+$filter=$action==='filter'?($post['filter']??'Everything'):'Everything';
+?>
 <h2>Verification library</h2>
-<label>Show <select name="filter"><option>Everything</option><?php foreach (array_unique(array_merge(array_keys($counts),array_keys($changes),array_column(library(),2))) as $v): ?><option <?=($post['filter']??'')===$v && $action==='filter'?'selected':''?>><?=escape($v)?></option><?php endforeach ?></select></label>
+<label>Show <select name="filter"><option>Everything</option><?php foreach ($filters as $v): ?><option <?=$filter===$v?'selected':''?>><?=escape($v)?></option><?php endforeach ?></select></label>
 <button name="action" value="filter">Filter</button>
-<?php foreach (library($env) as $key=>[$input,$name,$category,$objective,$method,$expected,$limit,$evaluate]):
+<?php foreach ($checks as $key=>[,$name,$category,$objective,$method,$expected,$limit,$evaluate]):
 $row=$results[$key]??null;
 $status=$row ? displayStatus($row) : ($evaluate?'Ready':'Unsupported');
 $diff=$row['comparison']??'';
-if ($action==='filter'&&!in_array($post['filter']??'',['Everything',$category,$status,$diff],true)) continue; ?>
+if (!in_array($filter,['Everything',$category,$status,$diff],true)) continue; ?>
 <article><details><summary><?=escape($name)?></summary>
 <?=escape("profile/$key · $category")?>
 <?php $details=$row??(compact('objective','method','expected','limit')

@@ -1,5 +1,6 @@
 <?php
 namespace RigbysCloud\LarissaExternalModule\Profiles;
+use RigbysCloud\LarissaExternalModule\Evidence;
 require_once __DIR__.'/Runs.php';
 
 interface Repository
@@ -7,22 +8,17 @@ interface Repository
     public function transaction(callable $action,string $lookup=''): array;
 }
 
-function validProfileId($id): bool
-{
-    return is_string($id) && preg_match('/^[a-f0-9]{24}$/D',$id)===1;
-}
-
 // Check evidence shape independently of the current library so earlier revisions remain exportable.
 function validProfileRun($run,string $id,bool $mock): bool
 {
-    if (!validProfileId($id) || !is_array($run) || ($run['run_id']??null)!==$id ||
+    if (!Evidence::validId($id) || !is_array($run) || ($run['run_id']??null)!==$id ||
         ($run['environment']??null)!==($mock?'Mock':'REDCap') ||
         !is_array($run['results']??null) || !$run['results'] || !isset($run['results'][0])) return false;
     foreach (['redcap','executed','library','notice','profile','scenario','baseline','outside_scope','sha256'] as $field) {
         if (!is_string($run[$field]??null)) return false;
     }
     if ((!$mock && $run['scenario']!=='Live') ||
-        ($run['baseline']!=='None' && !validProfileId($run['baseline'])) ||
+        ($run['baseline']!=='None' && !Evidence::validId($run['baseline'])) ||
         !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/D',$run['executed']) ||
         gmdate('c',(int)strtotime($run['executed']))!==$run['executed']) return false;
     foreach ($run as $key=>$value) if ($key!=='results' && !is_scalar($value)) return false;
@@ -61,19 +57,20 @@ final class LogRepository implements Repository
     private const EVENT='Larissa profile verification';
     public function __construct(private \RigbysCloud\LarissaExternalModule\LarissaExternalModule $module) {}
 
-    private function read(array &$runs,array &$invalid,string $lookup=''): void
+    private function read(array &$runs,array &$invalid,string $lookup='',?int $receipt=null,?callable $project=null): void
     {
         $result=$lookup===''
             ? $this->module->queryLogs(
-                'SELECT log_id, username, lr_run, lr_evidence WHERE message = ? ORDER BY log_id DESC LIMIT 25',
+                'SELECT log_id, lr_run, lr_evidence WHERE message = ? ORDER BY log_id DESC LIMIT 25',
                 [self::EVENT])
             : $this->module->queryLogs(
-                'SELECT log_id, username, lr_run, lr_evidence WHERE message = ? AND lr_run = ? ORDER BY log_id DESC LIMIT 2',
+                'SELECT log_id, lr_run, lr_evidence WHERE message = ? AND lr_run = ? ORDER BY log_id DESC LIMIT 2',
                 [self::EVENT,$lookup]);
         while ($row=$result->fetch_assoc()) {
             $id=$row['lr_run']??null;
             $raw=$row['lr_evidence']??null;
-            if (!validProfileId($id) || ($lookup!=='' && $lookup!==$id)) {
+            if (!Evidence::validId($id) || ($lookup!=='' && $lookup!==$id)
+                || ($receipt!==null && (int)($row['log_id']??0)!==$receipt)) {
                 $invalid['unknown']=true;
                 continue;
             }
@@ -83,18 +80,37 @@ final class LogRepository implements Repository
             } catch (\JsonException $badJson) {
                 $valid=false;
             }
-            if (!$valid || isset($invalid[$id]) || isset($runs[$id])) {
+            if (!$valid || isset($invalid[$id]) || array_key_exists($id,$runs)) {
                 unset($runs[$id]);
                 $invalid[$id]=true;
                 continue;
             }
-            $runs[$id]=$item;
+            $runs[$id]=$project ? $project($item) : $item;
         }
+    }
+
+    /** Reduce each verified snapshot before reading the next. No transaction or write path. */
+    public function recent(callable $project): array
+    {
+        $runs=$invalid=[];
+        $this->read($runs,$invalid,project:$project);
+        if ($invalid) throw new \RuntimeException('Profile history needs review.');
+        return $runs;
+    }
+
+    /** Read one retained ID without rescanning the recent window. A second match is ambiguous. */
+    public function find(string $id,?int $receipt=null): ?array
+    {
+        if (!Evidence::validId($id)) throw new \InvalidArgumentException();
+        $runs=$invalid=[];
+        $this->read($runs,$invalid,$id,$receipt);
+        if ($invalid) throw new \RuntimeException('Profile history needs review.');
+        return $runs[$id]??null;
     }
 
     private function load(string $lookup=''): array
     {
-        if ($lookup!=='' && !validProfileId($lookup)) throw new \InvalidArgumentException();
+        if ($lookup!=='' && !Evidence::validId($lookup)) throw new \InvalidArgumentException();
         $runs=$invalid=[];
         $this->read($runs,$invalid);
         // Only the latest window determines cooldown. The extra lookup is a read-only reference.
@@ -116,7 +132,7 @@ final class LogRepository implements Repository
         if (strlen($payload)>60000) throw new \RuntimeException('Profile too large');
         $receipt=$this->module->log(self::EVENT,['lr_run'=>$run['run_id'],'lr_evidence'=>$payload]);
         if (!is_numeric($receipt) || (int)$receipt<1 ||
-            ($this->load()['runs'][$run['run_id']]['sha256']??null)!==$run['sha256']) {
+            ($this->find($run['run_id'],(int)$receipt)['sha256']??null)!==$run['sha256']) {
             throw new \RuntimeException('Unconfirmed profile');
         }
         return $next;

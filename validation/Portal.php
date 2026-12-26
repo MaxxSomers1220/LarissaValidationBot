@@ -9,7 +9,6 @@ require_once __DIR__.'/EvidenceReader.php';
 require_once __DIR__.'/Packet.php';
 require_once __DIR__.'/Archive.php';
 require_once __DIR__.'/Export.php';
-require_once __DIR__.'/Workspace.php';
 
 /** Receives requests only after the system-level EM and protected form guards. */
 final class Portal
@@ -44,20 +43,7 @@ final class Portal
             if ($selected || $baseline!=='') throw new InputError('The illustrative template cannot use retained evidence.');
             return [[],[],null];
         }
-        $reader=new EvidenceReader($this->module,$site);
-        $requested=array_values($selected);
-        if ($baseline!=='') $requested[]=$baseline;
-        $available=$reader->list($requested);
-        $runs=array_map(static fn($ref)=>$available[$ref],array_values($selected));
-        if ($baseline==='' && ($runs[0]['baseline']??'')!=='') {
-            $baseline=$runs[0]['kind'].'/'.$runs[0]['baseline'];
-            // An expired original baseline may never be replaced by a different one.
-            if (!isset($available[$baseline])) {
-                try { $available=$reader->list(array_merge($requested,[$baseline])); }
-                catch (InputError) { $baseline=''; }
-            }
-        }
-        return [$available,$runs,$available[$baseline]??null];
+        return (new EvidenceReader($this->module,$site))->select(array_values($selected),$baseline);
     }
 
     public function handle(string $page,array $urls,string $csrf,array $input,bool $post): void
@@ -72,7 +58,7 @@ final class Portal
         if (!in_array($action,$allowed,true)) throw new InputError('Unknown validation action.');
         $policy=Facts::policy($this->module);
         $site=$policy['site'];
-        $configured=EvidenceReader::labelled($site);
+        $configured=Library::labelled($site);
         if ($post && ($input['site']??null)!==$site) throw new InputError('The site label changed. Reopen the validation workspace.');
         $id=$input['library_id']??'';
         $previous=$input['previous_library']??'';
@@ -123,12 +109,10 @@ final class Portal
         $scope=$input['scope']??'';
         $category=$input['category']??'All';
         $revision=$library['example']?1:($packets[0]['revision']??0)+1;
-        $packet=Packet::build($library,$runs,$baseline,$scope,$category,$prior,$revision);
-        if (in_array($action,['preview','json','csv'],true)) {
-            Export::send($packet,$code,$action==='preview'?'html':$action);
-            return;
-        }
-        $catalogue=EvidenceReader::catalogue($policy['target'],Facts::servicePolicy($this->module),Facts::requiredExtensions($this->module));
+        $save=false;
+        $catalogue=in_array($action,['edit','save'],true)
+            ? EvidenceReader::catalogue($policy['target'],Facts::servicePolicy($this->module),Facts::requiredExtensions($this->module))
+            : [];
         $original=$input['original']??'';
         if ($action==='edit') {
             $editing=$original===''?Library::blank():($library['requirements'][$original]??null);
@@ -136,9 +120,14 @@ final class Portal
         } elseif ($action==='save' || $action==='plan') {
             if (empty($input[$action==='save'?'req':'plan'])) throw new InputError('The submitted form was empty.');
             if ($original!=='' && !isset($library['requirements'][$original])) throw new InputError('Choose an available requirement.');
+            // Validate the submitted context before a new plan replaces the selected scope.
+            if ($prior && $prior['revision'] >= $library['revision']) throw new InputError('Select an earlier revision for the same site.');
+            if ($action==='plan') Library::plain($scope,120);
             try {
-                $new=$action==='save' ? Library::save($library,$input['req'],$original,$catalogue,compact('scope','runs','baseline'))
+                $library=$action==='save' ? Library::save($library,$input['req'],$original,$catalogue,compact('scope','runs','baseline'))
                     : Library::plan($library,$input['plan']);
+                if ($action==='plan') $scope='';
+                $save=true;
             } catch (InputError $failure) {
                 http_response_code(422);
                 $error=true;
@@ -151,14 +140,18 @@ final class Portal
                     $planDraft=Library::draft($input['plan'],true);
                 }
             }
-            if (isset($new)) {
-                $library=$new;
-                $packet=Packet::build($library,$runs,$baseline,$action==='plan'?'':$scope,$category,$prior,$revision);
-                $store->append($library,$latest);
-                $latest=$library['id'];
-                $libraries=$store->recent();
-                $message='Saved library revision '.$library['revision'].'. Earlier revisions are unchanged.';
-            }
+        }
+        // Assess once. All runs, scope and mappings must be valid before either archive can be written.
+        $packet=Packet::build($library,$runs,$baseline,$scope,$category,$prior,$revision);
+        if (in_array($action,['preview','json','csv'],true)) {
+            Export::send($packet,$code,$action==='preview'?'html':$action);
+            return;
+        }
+        if ($save) {
+            $store->append($library,$latest);
+            $latest=$library['id'];
+            $libraries=$store->recent();
+            $message='Saved library revision '.$library['revision'].'. Earlier revisions are unchanged.';
         } elseif ($action==='record') {
             if (!$records || $library['example'] || !$library['revision'] || ($input['library_id']??null)!==$library['id']
                 || ($input['report_head']??null)!==($packets[0]['id']??'')) {
@@ -177,12 +170,13 @@ final class Portal
             LocalEvidence::describe($library,$library['requirements'][$original],$packet['context']) : [];
         $owner=$library['cycle']['owners'][$original]??'';
         $state=compact('page','urls','csrf','site','configured','message','error','library','libraries','latest',
-            'catalogue','packets','packet','input','editing','original','planDraft','evidenceDraft','local','owner')+['runs'=>array_values($available)];
+            'catalogue','packets','packet','input','editing','original','planDraft','evidenceDraft','local','owner')+['runs'=>$available];
         self::show($state);
     }
 
     private static function show(array $state): void
     {
+        require_once __DIR__.'/Workspace.php';
         $page=$state['page'];
         $body=Workspace::render($state);
         header('Content-Type: text/html; charset=utf-8');

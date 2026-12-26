@@ -48,6 +48,10 @@ check($submit('save',['req'=>$req,'site'=>'DEV / Other'])[0]===422 && !$host->wr
 check($code===200 && str_contains($view,'Saved library revision 1') && $host->writes===1,'local requirement revision');
 $first=$host->logs[0]['lr_run'];
 check($submit('plan',['plan'=>['scope'=>'Outdated']])[0]===422 && $host->writes===1,'stale form rejected');
+foreach (['previous_library'=>$first,'scope'=>str_repeat('A',121),'category'=>'BAD'] as $field=>$value) {
+    check($submit('plan',['library_id'=>$first,'plan'=>['scope'=>'No change'],$field=>$value])[0]===422
+        && $host->writes===1,'invalid selection rejected before saving plan '.$field);
+}
 check($submit('plan',['library_id'=>$first,'plan'=>['scope'=>'Control Center IQ','change_reference'=>'CHG-14']])[0]===200,'institutional plan');
 $lib=$host->logs[1]['lr_run'];
 check($submit('save',['req'=>$req,'library_id'=>$first,'original'=>'IQ-DB'])[0]===422,'retained revision read only');
@@ -76,6 +80,45 @@ $age(4);
 check(invoke($host,'profiles','POST',$token+['action'=>'self'])[0]===200,'module self profile');
 $self=$host->logs[5]['lr_run'];
 $selection=['library_id'=>$lib,'runs'=>['review/'.$review,'profile/'.$after,'self/'.$self],'primary'=>'profile','category'=>'All'];
+// No full rows for unselected menu entries. Each history is read once, including an in-window baseline.
+$reader=new EvidenceReader($host,$site);
+$reads=$host->logReads;
+[$menu,$runs,$base]=$reader->select(['profile/'.$after]);
+check($host->logReads-$reads===2 && count($menu)===4 && count(array_filter(array_column($menu,'rows')))===2 &&
+    $runs[0]['id']===$after && $base['id']===$before && count($base['rows'])===44,'only requested evidence expanded');
+$probe=clone $host;
+$profile=json_decode($probe->logs[4]['lr_evidence'],true,16,JSON_THROW_ON_ERROR);
+$profile['results'][1]['check_id']=$profile['results'][0]['id'];
+$profile['results'][1]['scoped_id']=$profile['results'][0]['scoped_id'];
+$profile['sha256']=P\digest($profile);
+$probe->logs[4]['lr_evidence']=json_encode($profile,JSON_THROW_ON_ERROR);
+check(invoke($probe,'requirements')[0]===503,'reject conflicting check aliases even in an unselected run');
+// Push the original baseline out of the window without adding queries or altering the source logs.
+$probe=clone $host;
+$reader=new EvidenceReader($probe,$site);
+$env=P\environment($probe);
+for ($i=0;$i<23;++$i) {
+    $extra=P\snapshot($env,'ENV-01',false,null);
+    $probe->log('Larissa profile verification',['lr_run'=>$extra['run_id'],'lr_evidence'=>json_encode($extra,JSON_THROW_ON_ERROR)]);
+}
+$reads=$probe->logReads;
+[,$runs,$base]=$reader->select(['profile/'.$after]);
+check($probe->logReads-$reads===3 && $base['id']===$before && count($base['rows'])===44,
+    'aged baseline retrieved by one ID lookup');
+$foreign=json_decode($probe->logs[3]['lr_evidence'],true,16,JSON_THROW_ON_ERROR);
+$foreign['site']='TEST / Lab';
+$foreign['environment_label']='TEST';
+$foreign['sha256']=P\digest($foreign);
+$probe->logs[3]['lr_evidence']=json_encode($foreign,JSON_THROW_ON_ERROR);
+[,$runs,$base]=$reader->select(['profile/'.$after]);
+check($base===null && $runs[0]['baseline']===$before,'foreign original excluded from comparison');
+check(invoke($probe,'reports','POST',$token+['site'=>$site,'action'=>'json','baseline'=>'profile/'.$before]+$selection)[0]===422,
+    'explicit foreign older baseline rejected');
+unset($probe->logs[3]);
+[,$runs,$base]=$reader->select(['profile/'.$after]);
+check($base===null && Packet::build(Library::initial($site),$runs)['findings']['comparison_gaps'],
+    'expired original reported as a comparison gap');
+unset($probe,$reader,$env);
 $observations=$host->logs;
 $queries=$host->queries;
 [$code,$json]=$submit('json',$selection);
@@ -272,6 +315,24 @@ for ($i=0;$i<90;++$i) {
 $libraries->append($library,'');
 check($largeHost->logs[0]['lr_piece2']!=='-' && $libraries->load($library['id'])===$library,
     'multi-part snapshot is one verified log entry');
+// Both lists use one shared selection and submit only the clicked requirement ID.
+$largeHost->settings=['larissa-environment'=>'DEV','larissa-site-code'=>'Lab'];
+foreach (['requirements','reports'] as $route) {
+    [$code,$list]=invoke($largeHost,$route);
+    $forms=explode('</form>',$list);
+    $editForms=array_filter($forms,static fn($form)=>str_contains($form,'<button name="original"'));
+    check($code===200 && count($editForms)===1,'shared edit form '.$route);
+    $editForm=reset($editForms);
+    check(substr_count($editForm,'name="redcap_csrf_token"')===1 && str_contains($editForm,'page=requirements')
+        && str_contains($editForm,'name="library_id" value="'.$library['id'].'"')
+        && str_contains($editForm,'name="action" value="edit"')
+        && substr_count($editForm,'<button name="original"')===90
+        && str_contains($editForm,'name="original" value="SIZE-89"'),'one protected action for 90 requirements '.$route);
+}
+[$code,$editor]=invoke($largeHost,'requirements','POST',$token+['action'=>'edit','site'=>$site,
+    'library_id'=>$library['id'],'original'=>'SIZE-89','scope'=>'Synthetic sizing']);
+check($code===200 && str_contains($editor,'Edit SIZE-89') && str_contains($editor,'name="original" value="SIZE-89"')
+    && $largeHost->writes===1,'selected edit ID opens without writing');
 $hostIndex=new LarissaExternalModule();
 $historyIndex=new Archive($hostIndex,$site,Archive::LIBRARY);
 $revision=Library::initial($site);

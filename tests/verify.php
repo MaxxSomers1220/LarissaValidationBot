@@ -1,114 +1,13 @@
 <?php
-// Local-only test doubles. Never install this folder in REDCap.
 declare(strict_types=1);
-namespace ExternalModules {
-    if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-    abstract class AbstractExternalModule
-    {
-        public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.6.0', $token = 'fixture-only-form-token';
-        public int $queries = 0, $reads = 0, $writes = 0;
-        public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
-        public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }
-        public function isSuperUser() { return $this->super; }
-        public function getProjectId() { return $this->pid; }
-        public function isModuleEnabled($prefix) { return $prefix === 'larissa' && $this->enabled; }
-        public function getModuleDirectoryName() { return $this->folder; }
-        public function getCSRFToken() { return $this->token; }
-        public function getUrl($page) {
-            if ($this->badUrl) { return 'file:unavailable'; }
-            return 'https://test.invalid/redcap/redcap_v17.3.34/ExternalModules/?prefix=larissa&page=' . preg_replace('/[.]php$/', '', $page);
-        }
-        public function getSystemSetting($key) { ++$this->reads; return $this->settings[$key] ?? null; }
-        public array $logs = [];
-        public bool $failRead = false, $truncate = false, $noBridge = false, $missingId = false;
-        public int $logReads = 0;
-        public function initializeJavascriptModuleObject() {
-            if ($this->noBridge) { throw new \Exception('BRIDGE_DEBUG_VALUE'); }
-            return '';
-        }
-        public function getJavascriptModuleObjectName() { return 'ExternalModules.Larissa'; }
-        public function log($message, $params) {
-            if ($this->denyStorage) { throw new \Exception('STORAGE_DEBUG_VALUE'); }
-            $id = count($this->logs)+1;
-            if ($this->truncate) { $params['lr_evidence'] = substr($params['lr_evidence'],0,100); }
-            $this->logs[] = ['log_id'=>(string)$id,'username'=>'mock.operator','message'=>$message] + $params;
-            ++$this->writes;
-            return $this->missingId ? null : $id;
-        }
-        public function queryLogs($sql,$params) {
-            ++$this->logReads;
-            if ($this->failRead) { throw new \Exception('LOG_DEBUG_VALUE'); }
-            $archive=in_array($params[0],['Larissa requirements revision','Larissa validation packet'],true);
-            if ($archive) {
-                if (!str_starts_with($sql,'SELECT log_id, lr_run, lr_evidence') ||
-                    !str_contains($sql,'WHERE message = ? AND lr_site = ?') ||
-                    !preg_match('/^[a-f0-9]{64}$/D',$params[1]) ||
-                    !str_ends_with($sql,isset($params[2])?'AND lr_run = ? ORDER BY log_id DESC LIMIT 2':'ORDER BY log_id DESC LIMIT 50')) {
-                    throw new \LogicException('Unscoped validation request.');
-                }
-            } elseif (!str_starts_with($sql,'SELECT log_id, username, lr_run, lr_evidence WHERE message = ?')
-                || !in_array($params[0],['Larissa verification run','Larissa profile verification'],true)) { throw new \LogicException('Unexpected log request.'); }
-            $rows = array_filter(array_reverse($this->logs),static function($row) use ($params,$sql) {
-                if ($row['message'] !== $params[0]) { return false; }
-                if (str_contains($sql,'AND lr_site = ?')) {
-                    return $row['lr_site']===$params[1] && (!isset($params[2]) || $row['lr_run']===$params[2]);
-                }
-                if (str_contains($sql,'AND log_id < ?')) { return (int)$row['log_id'] < $params[1]; }
-                if (str_contains($sql,'AND lr_run = ?')) { return $row['lr_run'] === $params[1]; }
-                return true;
-            });
-            return new class(array_slice($rows,0,(int)substr($sql,strrpos($sql,' ')+1))) {
-                public function __construct(private array $rows) {}
-                public function fetch_assoc(){ return array_shift($this->rows); }
-            };
-        }
-        public function query($sql,$params) {
-            ++$this->queries;
-            if ($sql !== 'SELECT 1 AS probe' || $params !== []) { throw new \LogicException('Unexpected query.'); }
-            if ($this->db === 'throw') { throw new \Exception('DATABASE_DEBUG_VALUE'); }
-            return new class($this->db) {
-                public function __construct(private string $mode) {}
-                public function fetch_assoc() { return ['probe'=>$this->mode === 'ok' ? '1' : '0']; }
-            };
-        }
-    }
-}
 namespace {
-    use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, History, Report, Checks, Review};
-    $root = $argv[1] ?? __DIR__.'/../larissa_v0.6.0';
-    if (!is_file($root.'/config.json')) { fwrite(STDERR, "Pass the path to the extracted module as the first argument.\n"); exit(2); }
-    if (($argv[2] ?? '') !== 'unknown') {
-        define('REDCAP_VERSION',match($argv[2]??''){'drift'=>'17.3.35','minimum'=>'17.3.5','other'=>'18.1.2',default=>'17.3.34'});
-    }
-    date_default_timezone_set('America/New_York');
-    require_once $root.'/LarissaExternalModule.php';
-    $n = 0;
-    function check($expr,string $name): void {
-        global $n;
-        if (!$expr) { throw new \RuntimeException("Failed assertion $name"); }
-        ++$n;
-    }
-    function invoke($module, string $page, string $method='GET', array $post=[], array $get=[], array $server=[]): array {
-        global $root;
-        $_SERVER = $server + ['REQUEST_METHOD'=>$method,'HTTPS'=>'on'];
-        $_POST = $post; $_GET = $get;
-        http_response_code(200);
-        header_remove();
-        ob_start();
-        require $root.'/'.$page.'.php';
-        $out = ob_get_clean();
-        return [http_response_code(),$out];
-    }
-    function runPost($m,$which='all',$prev='empty'): array {
-        return ['larissa_context'=>Review::signature(Review::context($m)),'redcap_csrf_token'=>$m->token,'larissa_check'=>$which,'larissa_previous'=>$prev];
-    }
-    function exportPost($m,$id,$format): array {
-        return ['redcap_csrf_token'=>$m->token,'larissa_run'=>$id,'larissa_format'=>$format];
-    }
-    function capture($name,$value): void {
-        if (getenv('LARISSA_FIXTURES') === '1') { file_put_contents(__DIR__.'/'.$name,$value); }
-    }
+    use RigbysCloud\LarissaExternalModule\{LarissaExternalModule, Evidence, History, Report, Checks, Review};
+    require_once __DIR__.'/host.php';
+    // Rendering happens in output buffers. A warning must fail the suite even when HTML hides it.
+    set_error_handler(static function (int $severity,string $message,string $file,int $line): bool {
+        if (!(error_reporting() & $severity)) return false;
+        throw new ErrorException($message,0,$severity,$file,$line);
+    });
     $m = new LarissaExternalModule();
     $config = json_decode(file_get_contents($root.'/config.json'),true,32,JSON_THROW_ON_ERROR);
     $displayName = 'REDCap Validation and Verification';
@@ -136,6 +35,14 @@ namespace {
             check(invoke($m,$page,$method,[],$param)[0] === 403,'context '.$page);
         }
     }
+    foreach (['profiles','run','export','requirements','reports'] as $route) {
+        $_FILES=['unexpected'=>[]];
+        check(invoke($m,$route,'POST',['redcap_csrf_token'=>$m->token])[0]===400,'no uploads '.$route);
+        $_FILES=[];
+        check(invoke($m,$route,'POST',['redcap_csrf_token'=>$m->token],[],['HTTP_SEC_FETCH_SITE'=>'same-site'])[0]===403,
+            'same-site cross-origin guard '.$route);
+    }
+    check(!$m->reads && !$m->logReads && !$m->writes,'untrusted submissions rejected before reading settings');
     [$code,$empty] = invoke($m,'dashboard');
     check(str_contains($empty,'<h2 id="lr-heading">'.$displayName.'</h2>'), 'dashboard display name');
     check($code === 200 && str_contains($empty,'First run') && str_contains($empty,'value="ENV-01"'),'empty dashboard');
@@ -198,6 +105,9 @@ namespace {
     $regular = new LarissaExternalModule();
     $regular->super = false;
     check($regular->redcap_module_ajax('larissa-run',$payload)['status']===403 && !$regular->logReads,'no regular AJAX');
+    $_FILES=['unexpected'=>[]];
+    check($m->redcap_module_ajax('larissa-run',$payload)['status']===403,'AJAX rejects uploads');
+    $_FILES=[];
     $_SERVER['HTTP_SEC_FETCH_SITE'] = 'cross-site';
     check($m->redcap_module_ajax('larissa-run',$payload)['status']===403,'cross-site AJAX');
     unset($_SERVER['HTTP_SEC_FETCH_SITE']);
@@ -243,7 +153,7 @@ namespace {
     check(!$m->writes && !$m->queries,'old run read only');
     $payload['larissa_previous'] = $old;
     $reply = $m->redcap_module_ajax('larissa-run',$payload);
-    check($reply['ok'] && History::validId($reply['run']) && $m->writes===1 && $m->queries===1,'AJAX full set');
+    check($reply['ok'] && Evidence::validId($reply['run']) && $m->writes===1 && $m->queries===1,'AJAX full set');
     check($m->settings===[$key=>$original],'legacy unchanged');
     $history = new History($m);
     $runs = $history->load();
@@ -371,6 +281,20 @@ namespace {
     check(str_contains(invoke($paged,'dashboard','GET',[],['lr_before'=>'5'])[1],'4 on this page'),'render older page');
     $earlierExport = json_decode(invoke($paged,'export','POST',exportPost($paged,$firstId,'json'))[1],true);
     check($earlierExport['evidence_scope']===($ctx['redcap']==='Unavailable' ? 'Historical evidence' : 'Earlier run'),'older export label');
+    $duplicates=clone $paged;
+    $duplicates->logs[1]=$duplicates->logs[0];
+    $duplicates->logs[1]['log_id']='2';
+    $ambiguous=new History($duplicates);
+    check(!$ambiguous->find($ambiguous->load(),$firstId) && $ambiguous->incomplete,'ambiguous older dashboard ID rejected');
+    check(invoke($duplicates,'export','POST',exportPost($duplicates,$firstId,'json'))[0]===404,'ambiguous older export refused');
+    $duplicates->logs[28]=$duplicates->logs[27];
+    $duplicates->logs[28]['log_id']='29';
+    $ambiguous=new History($duplicates);
+    $intact=$ambiguous->load();
+    check($ambiguous->incomplete && count($intact)===23 && !$ambiguous->find($intact,$duplicates->logs[28]['lr_run']),
+        'duplicate IDs removed from current dashboard and write path paused');
+    check(invoke($duplicates,'export','POST',exportPost($duplicates,$intact[0]['id'],'json'))[0]===200,
+        'intact dashboard export survives conflicting IDs');
     $fault=clone $m;
     $bad=json_decode($fault->logs[0]['lr_evidence'],true);
     $bad['definitions']['UNUSED']=null;

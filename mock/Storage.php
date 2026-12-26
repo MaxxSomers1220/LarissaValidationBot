@@ -2,14 +2,6 @@
 namespace RigbysCloud\LarissaExternalModule\Profiles;
 if (!in_array(PHP_SAPI,['cli','cli-server'],true)) exit;
 
-class SessionRepository implements Repository
-{
-    public function transaction(callable $action,string $lookup=''): array
-    {
-        return $_SESSION['larissa02']=$action($_SESSION['larissa02']??[]);
-    }
-}
-
 class FileRepository implements Repository
 {
     public function __construct(private string $directory) {}

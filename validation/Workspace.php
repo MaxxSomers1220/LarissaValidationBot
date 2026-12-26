@@ -26,6 +26,7 @@ final class Workspace
     private bool $editable;
     private bool $reports;
     private array $selection;
+    private array $evidenceDetails = [];
 
     private function __construct(private array $state)
     {
@@ -268,9 +269,8 @@ final class Workspace
             }
         }
         if ($s['incomplete']) $out .= '<p class="lv-caution"><b>Validation evidence incomplete.</b> Review gaps and retain follow-up evidence under local procedures.</p>';
-        $historical = array_filter($this->packet['rows'], static fn(array $row) => ($row['local']['state'] ?? '') === 'Historical');
-        if ($historical) {
-            $out .= '<div class="lv-caution lv-row"><div><b>Historical local results · '.count($historical).'</b>'
+        if ($s['historical']) {
+            $out .= '<div class="lv-caution lv-row"><div><b>Historical local results · '.(int)$s['historical'].'</b>'
                 .'<p>Check the original scope, release and baseline. For the same work, reselect the matching evidence above. '
                 .'For a new cycle, retest or document reuse of an eligible pass.</p></div>'
                 .$this->form('view', ['filters[local]'=>'Historical'], 'requirements')
@@ -302,6 +302,9 @@ final class Workspace
     private function mappings(array $checks): string
     {
         $catalogue = $this->state['catalogue'];
+        $groups = [];
+        foreach ($catalogue as $id=>$label) $groups[explode('/', $id, 2)[0]][$id] = $label;
+        $selected = array_fill_keys($checks, true);
         $retained = [];
         foreach ($this->packet['runs'] as $run) $retained += $run['rows'];
         $out = '<p>Expand a source to map checks. Each entry shows the check ID, name and current expected result. '
@@ -311,12 +314,12 @@ final class Workspace
         foreach (self::KINDS as $kind=>$title) {
             $list = '';
             $count = 0;
-            foreach ($catalogue as $id=>$label) {
-                if (!str_starts_with($id, $kind.'/')) continue;
-                $checked = in_array($id, $checks, true);
+            foreach ($groups[$kind] ?? [] as $id=>$label) {
+                $checked = isset($selected[$id]);
                 if ($checked) ++$count;
-                $list .= '<label class="lv-check"><input type="checkbox" name="req[checks][]" value="'.self::h($id).'"'
-                    .($checked?' checked':'').'><span><code>'.self::h($id).'</code> '.self::h($label);
+                $escapedId = self::h($id);
+                $list .= '<label class="lv-check"><input type="checkbox" name="req[checks][]" value="'.$escapedId.'"'
+                    .($checked?' checked':'').'><span><code>'.$escapedId.'</code> '.self::h($label);
                 if (isset($retained[$id])) {
                     $row = $retained[$id];
                     $list .= '<span class="lv-muted">At execution · '.self::h($row['verification_method']).' · '
@@ -326,7 +329,7 @@ final class Workspace
             }
             $out .= '<details class="lv-checks"><summary>'.$title.' · '.$count.' mapped</summary>'.$list.'</details>';
         }
-        $removed = array_diff($checks, array_keys($catalogue));
+        $removed = array_keys(array_diff_key($selected, $catalogue));
         if ($removed) {
             $out .= '<p class="lv-caution">Saving this revision will remove unavailable mappings for '
                 .self::h(implode(', ', $removed)).'. Review the replacement checks first.</p>';
@@ -334,18 +337,26 @@ final class Workspace
         return $out;
     }
 
-    private static function localFacts(array $local): string
+    private static function facts(array $values, array $labels): string
     {
         $out = '';
-        foreach ([
+        foreach ($labels as $key=>$label) {
+            $value = $values[$key] ?? '';
+            if (is_array($value)) $value = implode(', ', $value);
+            if ($value !== '') $out .= '<dt>'.$label.'</dt><dd>'.self::h($value).'</dd>';
+        }
+        return $out;
+    }
+
+    private static function localFacts(array $local): string
+    {
+        $out = self::facts($local, [
             'state'=>'Local evidence','original_change'=>'Original change','original_scope'=>'Original scope',
             'original_release'=>'Original REDCap release','original_baseline'=>'Original baseline',
             'original_baseline_date'=>'Original baseline date','original_cycle'=>'Original cycle','source_revision'=>'Source revision',
             'tester'=>'Tester or role','reviewer'=>'Reuse reviewer','reviewed_on'=>'Reuse review date',
             'decision_ref'=>'Reuse record','reason'=>'Reuse rationale','decision_revision'=>'Decision revision',
-        ] as $key=>$label) {
-            if (($local[$key] ?? '') !== '') $out .= '<dt>'.$label.'</dt><dd>'.self::h($local[$key]).'</dd>';
-        }
+        ]);
         if ($local['original_cycle'] === '') $out .= '<dt>Original context</dt><dd>Unavailable</dd>';
         return $out;
     }
@@ -448,24 +459,24 @@ final class Workspace
     private function requirementDetails(array $row): string
     {
         $out = '<details><summary>Criteria, mappings and evidence</summary><dl class="lv-facts">';
-        foreach ([
+        $out .= self::facts($row, [
             'description'=>'Description','source'=>'Source','reference'=>'Reference','criteria'=>'Acceptance criteria',
             'expected'=>'Expected','actual'=>'Actual','impact'=>'Impact','rationale'=>'Rationale','mitigation'=>'Mitigation',
             'remaining'=>'Residual risk and actions','mode'=>'Role of checks','checks'=>'Mapped checks','procedures'=>'Procedure IDs',
             'procedure'=>'Procedure','references'=>'External evidence IDs','manual_date'=>'Manual execution date',
             'manual_actual'=>'Manual outcome','limitations'=>'Limitations','deviation'=>'Deviation','exception'=>'Exception',
             'remediation'=>'Remediation','retest'=>'Retest','owner'=>'Responsible role',
-        ] as $key=>$label) {
-            $value = is_array($row[$key] ?? null) ? implode(', ', $row[$key]) : ($row[$key] ?? '');
-            if ($value !== '') $out .= '<dt>'.$label.'</dt><dd>'.self::h($value).'</dd>';
-        }
+        ]);
         if ($row['local']) {
             $out .= '<dt>Recorded local result</dt><dd>'.self::h($row['manual_status']).'</dd>'.self::localFacts($row['local']);
         }
+        // A selection has one row per scoped check. Reuse it across mapped requirements.
         foreach ($row['evidence'] as $e) {
-            $out .= '<dt>'.self::h($e['scoped_id']).'</dt><dd>'.self::h($e['display_status'].' · '.$e['verification_method'])
+            $id = $e['scoped_id'];
+            $this->evidenceDetails[$id] ??= '<dt>'.self::h($id).'</dt><dd>'.self::h($e['display_status'].' · '.$e['verification_method'])
                 .'<br>'.self::h($e['document_id'].' · '.$e['executed_utc']).'<br>Expected · '.self::h($e['expected'])
                 .'<br>Actual · '.self::h($e['actual']).'<br>Limitations · '.self::h($e['limitations']).'</dd>';
+            $out .= $this->evidenceDetails[$id];
         }
         return $out.'</dl></details>';
     }
@@ -493,8 +504,8 @@ final class Workspace
         }
         if ($search !== '') {
             $rows = array_filter($rows, static function(array $r) use ($search): bool {
-                unset($r['evidence']);
-                foreach ($r as $field) {
+                foreach ($r as $key=>$field) {
+                    if ($key === 'evidence') continue;
                     $value = is_array($field) ? implode(' ', $field) : (string)$field;
                     if (stripos($value, $search) !== false) return true;
                 }
@@ -509,17 +520,25 @@ final class Workspace
                 : 'No matching requirements. Check your scope and filters.';
             return $out.'<p class="lv-notice">'.$empty.'</p>';
         }
+        return $out.$this->requirementCards($rows);
+    }
+
+    /** A single form carries the applied selection. Only the clicked button submits its ID. */
+    private function requirementCards(array $rows): string
+    {
+        if (!$rows) return '';
+        $out = $this->editable ? $this->form('edit', [], 'requirements') : '';
         foreach ($rows as $row) $out .= $this->requirementCard($row);
-        return $out;
+        return $out.($this->editable ? '</form>' : '');
     }
 
     private function requirementCard(array $row): string
     {
-        $id = $row['id'];
+        $id = self::h($row['id']);
         $status = self::h($row['status']);
         $meta = [$row['category'],$row['applicability'],'Risk '.$row['risk'],$row['method'],'Review '.$row['review']];
         if ($this->reports || $row['owner'] !== '') $meta[] = 'Owner '.($row['owner'] ?: 'unassigned');
-        $out = '<article class="lv-result"><div class="lv-row"><h4><code>'.self::h($id).'</code> '.self::h($row['title'])
+        $out = '<article class="lv-result"><div class="lv-row"><h4><code>'.$id.'</code> '.self::h($row['title'])
             .'</h4><span class="lv-status" data-status="'.$status.'">'.$status.'</span></div>'
             .'<p class="lv-muted">'.self::h(implode(' · ', $meta)).'</p>';
         if ($this->reports) $out .= '<p>'.self::h($row['actual']).'</p>';
@@ -530,7 +549,7 @@ final class Workspace
         }
         $out .= $this->requirementDetails($row);
         if ($this->editable) {
-            $out .= $this->form('edit', ['original'=>$id], 'requirements').'<button>Edit '.self::h($id).'</button></form>';
+            $out .= '<button name="original" value="'.$id.'">Edit '.$id.'</button>';
         }
         return $out.'</article>';
     }
@@ -619,7 +638,7 @@ final class Workspace
             $r['deviation'] !== '' || $r['exception'] !== '' || $r['remediation'] !== '' || $r['retest'] !== '');
         $out .= '<details><summary>Unresolved requirements · '.count($unresolved)
             .' &nbsp; | &nbsp; Requirements with follow-up history · '.count($followUp).'</summary>';
-        foreach ($unresolved + $followUp as $row) $out .= $this->requirementCard($row);
+        $out .= $this->requirementCards($unresolved + $followUp);
         $out .= '</details><details><summary>Technical findings · '.count($findings['technical']).'</summary>';
         foreach ($findings['technical'] as $item) {
             $status = self::h($item['display_status']);

@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule\Validation;
+use RigbysCloud\LarissaExternalModule\Download;
 
-
+require_once __DIR__.'/../lib/Download.php';
 require_once __DIR__.'/Printer.php';
 
 final class Export
@@ -23,24 +24,23 @@ final class Export
     public static function send(array $packet,string $code,string $format): void
     {
         $body=self::render($packet,$code,$format);
-        $mime=['html'=>'text/html','json'=>'application/json','csv'=>'text/csv'][$format];
-        $mode=$format==='html'?'inline':'attachment';
-        header("Content-Type: $mime; charset=utf-8");
-        header('Content-Disposition: '.$mode.'; filename="larissa-'.$code.'-'.$packet['id'].'.'.$format.'"');
-        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-        echo $body;
+        Download::send($code.'-'.$packet['id'],$format,$body);
     }
 
-    private static function line(array $values): string
+    private static function cells(array $values): string
     {
         $fields=[];
         foreach ($values as $value) {
+            if ($value==='' || $value===[] || $value===null) {
+                $fields[]='""';
+                continue;
+            }
             $text=is_array($value)?implode(' | ',$value):(string)$value;
             $text=str_replace(["\r","\n","\t"],' ',$text);
             if (preg_match('/^[\s\p{Z}]*[=+@\-]/u',$text)) $text="'".$text;
             $fields[]='"'.str_replace('"','""',$text).'"';
         }
-        return implode(',',$fields)."\r\n";
+        return implode(',',$fields);
     }
 
     private static function csv(array $p,string $code): string
@@ -58,7 +58,8 @@ final class Export
             'excluded'=>$p['summary']['excluded'],'facts'=>$p['summary']['facts'],'not_run'=>$p['summary']['not_run'],'deferred'=>$p['summary']['deferred']
         ];
         $columns=['row_type','section','detail'];
-        foreach (array_keys(Library::blank()) as $field) $columns[]='requirement_'.$field;
+        $fields=array_keys(Library::blank());
+        foreach ($fields as $field) $columns[]='requirement_'.$field;
         $columns=array_merge($columns,['status','actual','gaps','run_id','scoped_id','check_revision','evidence_document','environment_label',
             'instance_alias','executed_utc','redcap_version','module_version','library_version','expected_at_execution',
             'actual_at_execution','raw_status','display_status','verification_method','limitations','fact','requirement_key',
@@ -89,21 +90,26 @@ final class Export
         if (Packet::testGroups($p['runs']) || Packet::testGroups($p['baseline'] ? [$p['baseline']] : [])) {
             $columns=array_merge($columns,['test_group','test_name','test_procedure']);
         }
-        $csv=self::line(array_merge(array_keys($context),$columns));
-        $emit=static function (string $type,array $row) use (&$csv,$context,$columns):void {
+        // Every row has the same packet context and fixed column order.
+        $csv=self::cells(array_merge(array_keys($context),$columns))."\r\n";
+        $prefix=self::cells($context).',';
+        $template=array_fill_keys($columns,'');
+        $emit=static function (string $type,array $row) use (&$csv,$prefix,$template):void {
             $row['row_type']=$type;
-            $csv.=self::line(array_merge($context,array_map(static fn($key)=>$row[$key]??'',$columns)));
+            $values=array_replace($template,array_intersect_key($row,$template));
+            $csv.=$prefix.self::cells($values)."\r\n";
         };
         $observation=static function (array $e):array {
             return ['evidence_document'=>$e['document_id'],'expected_at_execution'=>$e['expected'],
                 'actual_at_execution'=>$e['actual'],'raw_status'=>$e['status']]+array_diff_key($e,['status'=>1,'actual'=>1]);
         };
+        $open=array_fill_keys($p['findings']['requirements']??[],true);
         foreach ($p['rows'] as $row) {
-            $data=array_intersect_key($row,array_flip(['status','actual','gaps']));
-            foreach (Library::blank() as $key=>$_) $data['requirement_'.$key]=$row[$key];
+            $data=array_intersect_key($row,['status'=>1,'actual'=>1,'gaps'=>1]);
+            foreach ($fields as $key) $data['requirement_'.$key]=$row[$key];
             if ($current) {
                 $data['owner']=$row['owner'];
-                $data['open_requirement']=in_array($row['id'],$p['findings']['requirements'],true)?'Yes':'No';
+                $data['open_requirement']=isset($open[$row['id']])?'Yes':'No';
                 foreach ($row['local'] as $key=>$value) $data['local_'.$key]=$value;
             }
             if (!$row['evidence']) $emit('requirement',$data);

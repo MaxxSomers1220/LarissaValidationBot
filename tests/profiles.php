@@ -13,6 +13,14 @@ function rejects($type,$fn){
 }
 $good=fixture('Healthy');
 $bad=fixture('Failed upgrade');
+// Changes in local policy must never contaminate the canonical catalogue or release fingerprint.
+$fingerprint=libraryFingerprint();
+$custom=library(['target'=>'17.3.10','services'=>['api'=>'Enabled'],'required'=>['curl']]);
+check($custom['CFG-01'][5]==='Enabled' && library()['CFG-01'][5]==='No site requirement');
+check($custom['ENV-01'][5]!==library()['ENV-01'][5] && libraryFingerprint()===$fingerprint);
+check($custom['CFG-01'][7](false)[0]==='Warning' && library()['CFG-01'][7](false)[0]==='Not Applicable');
+unset($custom['ENV-01']);
+check(isset(library()['ENV-01']));
 $pre=snapshot($good,'before',true,null);
 $post=snapshot($bad,'after',true,$pre);
 check(count($post['results'])===44);
@@ -43,8 +51,7 @@ foreach (['html','json','csv'] as $format) {
 check(digest(json_decode(report($post,'json'),true))===$post['sha256']);
 rejects(\InvalidArgumentException::class,fn()=>scope('unknown'));
 rejects(\InvalidArgumentException::class,fn()=>record([],$bad,'after',true,''));
-$session=new SessionRepository;
-$state=$session->transaction(fn($s)=>record($s,$bad,'quick',true,''));
+$state=record([],$bad,'quick',true,'');
 rejects(\OverflowException::class,fn()=>record($state,$bad,'quick',true,''));
 $dir=sys_get_temp_dir().'/larissa-'.bin2hex(random_bytes(6));
 mkdir($dir,0700);

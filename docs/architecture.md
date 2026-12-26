@@ -1,8 +1,16 @@
-# Architecture · v0.6.0
+# Architecture · v0.6.1
 
 Larissa runs in a single REDCap installation. The entry class checks authentication, system context, module enablement and super-user status before dispatch. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
 
-## Existing verification paths
+## Request and evidence flow
+
+One method allowlist guards the six page routes. The framework verifies native form tokens. Larissa rejects missing tokens, cross-origin submissions indicated by Fetch Metadata, and uploaded files before reading evidence. The authenticated AJAX hook shares the dashboard run handler. The controller loads the dashboard renderer on demand. A common download helper applies the filename, content type and content security policy to exports. Profile HTML downloads as an attachment. Dashboard and packet HTML open for printing.
+
+The report selector reads each bounded history once. The profile adapter validates each digest and source ID before reducing that snapshot to a menu entry or selected evidence. A retained ID outside the window uses a bounded lookup. A second match makes it ambiguous. Missing original baselines remain visible as comparison gaps. Dashboard runs can share an identical validated definition array within one request. Results, context and expectations are still checked on every run.
+
+The packet builder indexes the selected check mappings, evidence and technical conflicts once. A requirement or plan edit is assessed before the new snapshot is appended. The revision head and saved payload are checked again during storage. The menu, requirement forms and printable views reuse the same selection and assessment. Request-local caches contain only static definitions or fields from that view. Historical exports read the stored packet without consulting the current check catalogue.
+
+## Verification paths
 
 - The dashboard uses `Checks`, `History` and `Review` for the nine-check cycle. `Report` derives evidence fields from the stored run. Historical review reminders can reflect the current export context.
 - Verification profiles use `Console`, `Runs`, `Library`, `SelfCheck`, `Store` and `Report` in the profiles directory. Module self-verification has its own checks and shares the protected POST, cooldown, history and export path. The log adapter confirms each saved digest by reading the snapshot back. Earlier compatible profile snapshots retain their original export format.

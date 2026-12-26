@@ -4,10 +4,7 @@ namespace RigbysCloud\LarissaExternalModule;
 
 final class Dashboard
 {
-    private const TONES = [
-        'Pass'=>'pass', 'Warning'=>'warn', 'Fail'=>'fail', 'Not Verified'=>'neutral',
-        'Not Applicable'=>'neutral', 'Error'=>'fail', 'Not run'=>'neutral', 'Observed'=>'neutral'
-    ];
+    private const DISPLAY_ORDER = [...Checks::STATUSES, 'Observed'];
 
     private static function chip(string $status, int $count = 0): string
     {
@@ -15,19 +12,21 @@ final class Dashboard
             'Pass'=>'passed', 'Fail'=>'failed', 'Warning'=>$count === 1 ? 'warning' : 'warnings',
             'Error'=>$count === 1 ? 'error' : 'errors', default=>strtolower($status)
         };
-        return '<span class="lr-tag lr-' . self::TONES[$status] . '">' . Report::h($display) . '</span>';
-    }
-
-    private static function displayStatus(array $run, string $id): string
-    {
-        return Evidence::displayStatus($run['results'][$id]['status'], Evidence::reviewAssessment($run, $id));
+        $tone = match ($status) {
+            'Pass'=>'pass', 'Warning'=>'warn', 'Fail','Error'=>'fail', default=>'neutral'
+        };
+        return '<span class="lr-tag lr-' . $tone . '">' . Report::h($display) . '</span>';
     }
 
     private static function counter(array $run): string
     {
-        $counts = array_count_values(array_map(fn($id)=>self::displayStatus($run,$id),array_keys($run['results'])));
+        $counts = [];
+        foreach ($run['results'] as $id=>$result) {
+            $status = Evidence::displayStatus($result['status'], Evidence::reviewAssessment($run, $id));
+            $counts[$status] = ($counts[$status] ?? 0) + 1;
+        }
         $text = '';
-        foreach (array_merge(Checks::STATUSES,['Observed']) as $s) { if (isset($counts[$s])) { $text .= self::chip($s, $counts[$s]); } }
+        foreach (self::DISPLAY_ORDER as $s) { if (isset($counts[$s])) { $text .= self::chip($s, $counts[$s]); } }
         return $text;
     }
 
@@ -116,15 +115,18 @@ final class Dashboard
         foreach ($defs as $id=>$def) {
             [$category, $name, $objective, $method, $expected, $limit] = $def;
             $r = $run['results'][$id] ?? null;
-            $class = Evidence::classification('review/'.$id, Evidence::assessment('review/'.$id, $r ? $run['target'] : $ctx['target'], $expected));
+            $scoped = 'review/'.$id;
+            $assessment = Evidence::assessment($scoped, $r ? $run['target'] : $ctx['target'], $expected);
+            $class = Evidence::classification($scoped, $assessment);
+            $status = $r ? Evidence::displayStatus($r['status'], $assessment) : 'Not run';
             $out .= '<div class="lr-row"><details><summary>' . $h($name) . '</summary><div class="lr-detail">'
-                . '<p class="lr-meta">' . $h('review/'.$id . ' · ' . $category) . '</p><p>' . $h($objective) . '</p>'
+                . '<p class="lr-meta">' . $h($scoped . ' · ' . $category) . '</p><p>' . $h($objective) . '</p>'
                 . '<p>' . $h($class['verification_method']) . ' · Mapping key ' . $h($class['requirement_key']) . '</p>'
                 . '<p><b>Method</b> ' . $h($method) . '</p><p><b>Expected</b> ' . $h($expected) . '</p>'
                 . ($r ? '<p><b>Observed</b> ' . $h($r['actual']) . '</p><p class="lr-meta">' . $h(Report::stamp($r['at'])) . ' · ' . $r['us'] . ' µs</p>' : '')
                 . '<p><b>Limit</b> ' . $h($limit) . '</p></div></details>'
                 . '<span class="lr-value">' . $h($r['actual'] ?? '—') . '</span>'
-                . '<div>' . self::chip($r ? self::displayStatus($run,$id) : 'Not run') . '</div>'
+                . '<div>' . self::chip($status) . '</div>'
                 . (isset(Checks::DEFINITIONS[$id]) ? self::button($id, Checks::DEFINITIONS[$id][1], $state['offline']) : '<span>Retired</span>') . '</div>';
         }
         return $out . '</div>';

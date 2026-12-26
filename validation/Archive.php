@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule\Validation;
 
-use RigbysCloud\LarissaExternalModule\{History, LarissaExternalModule};
+use RigbysCloud\LarissaExternalModule\{Evidence, LarissaExternalModule};
 use RuntimeException;
 
 /** Append-only revisions. One bounded EM log event, including all parts, per save. */
@@ -17,7 +17,7 @@ final class Archive
 
     public function __construct(private LarissaExternalModule $module, private string $site, private string $event)
     {
-        if (!EvidenceReader::labelled($site) || !in_array($event,[self::LIBRARY,self::PACKET],true)) {
+        if (!Library::labelled($site) || !in_array($event,[self::LIBRARY,self::PACKET],true)) {
             throw new InputError('Identify the environment and instance first.');
         }
         $this->partition=hash('sha256',$site);
@@ -28,10 +28,10 @@ final class Archive
         $json=$row['lr_evidence']??null;
         $meta=is_string($json) && strlen($json)<=2048 ? json_decode($json,true,4) : null;
         if (($meta['schema']??0)!==1 || ($meta['site']??null)!==$this->site ||
-            ($meta['event']??null)!==$this->event || !History::validId($meta['id']??null) ||
+            ($meta['event']??null)!==$this->event || !Evidence::validId($meta['id']??null) ||
             $meta['id']!==($row['lr_run']??null) || (int)($row['log_id']??0)<1 ||
             !is_int($meta['revision']??null) || $meta['revision']<1 ||
-            ($meta['revision']===1 ? ($meta['parent']??null)!=='' : !History::validId($meta['parent']??null)) ||
+            ($meta['revision']===1 ? ($meta['parent']??null)!=='' : !Evidence::validId($meta['parent']??null)) ||
             !is_string($meta['scope']??null) || !is_string($meta['created']??null) ||
             !is_string($meta['document_id']??null) || !is_int($meta['library_revision']??null) ||
             !in_array($meta['codec']??null,['plain','deflate'],true) ||
@@ -65,7 +65,7 @@ final class Archive
         $library=$packet?$value['library']:$value;
         Library::validate($library);
         if ($library['example'] || !$library['revision'] || $library['site']!==$this->site ||
-            $value['site']!==$this->site || $value['example'] || !History::validId($value['id']) ||
+            $value['site']!==$this->site || $value['example'] || !Evidence::validId($value['id']) ||
             (!$packet && $value['parent']!==$parent) ||
             ($packet && ($value['schema']!==1 || $value['document_status']!=='For review'))) {
             throw new RuntimeException('Invalid snapshot.');
@@ -80,7 +80,7 @@ final class Archive
 
     public function load(string $id,?int $receipt=null): array
     {
-        if (!History::validId($id)) throw new InputError('Enter the complete 24-character revision ID.');
+        if (!Evidence::validId($id)) throw new InputError('Enter the complete 24-character revision ID.');
         $result=$this->module->queryLogs(
             'SELECT log_id, lr_run, lr_evidence, lr_piece1, lr_piece2, lr_piece3, lr_piece4, lr_piece5, lr_piece6, lr_piece7, lr_piece8 WHERE message = ? AND lr_site = ? AND lr_run = ? ORDER BY log_id DESC LIMIT 2',
             [$this->event,$this->partition,$id]);

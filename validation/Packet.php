@@ -8,7 +8,8 @@ require_once __DIR__.'/Review.php';
 /** One immutable assessment for all views. No framework, configuration or execution calls. */
 final class Packet
 {
-    private const VERSION='0.6.0';
+    private const VERSION='0.6.1';
+    private const FINDING_STATUSES=['Warning','Fail','Error','Not Verified'];
     public const CODES=['VMP','IQ','OQ','PQ','RTM','RISK','VSR','CHG','EVID'];
 
     /** Group executed tests only, including the unmapped ones. Never count these as requirements. */
@@ -36,13 +37,12 @@ final class Packet
             if ($previousLibrary['site']!==$site || $previousLibrary['example']!==$example ||
                 $previousLibrary['revision']>=$library['revision']) throw new InputError('Select an earlier revision for the same site.');
         }
-        $evidence=$kinds=[];
+        $kinds=[];
         foreach ($runs as $run) {
             self::assertRun($run,$site);
             if (isset($kinds[$run['kind']])) throw new InputError('Choose one current run per evidence source.');
             if ($run['redcap_version']!==$runs[0]['redcap_version']) throw new InputError('Current runs must share a REDCap version. Use a baseline for another release.');
             $kinds[$run['kind']]=true;
-            $evidence+=$run['rows'];
         }
         if ($baseline!==null) {
             self::assertRun($baseline,$site);
@@ -56,34 +56,32 @@ final class Packet
 
         $context=LocalEvidence::context($library,$scope,$runs,$baseline);
         $scope=$context['scope'];
-        $rows=$used=$facts=[];
+        $requirements=$category==='All' ? $library['requirements'] :
+            array_filter($library['requirements'],static fn($row)=>$row['category']===$category);
+        [$mapping,$links,$technical]=self::index($requirements,$runs);
+        $rows=$used=$facts=$unresolved=$conflicts=[];
+        foreach ($technical as $position=>$item) $conflicts[$item['fact']][$position]=$item['scoped_id'];
         $summary=array_fill_keys(['applicable','verified','unresolved','deferred','not_run','excluded','observed','facts','historical'],0);
-        foreach ($library['requirements'] as $id=>$req) {
-            if ($category!=='All' && $req['category']!==$category) continue;
-            $linked=array_values(array_intersect_key($evidence,array_flip($req['checks'])));
+        foreach ($requirements as $id=>$req) {
+            $linked=$links[$id]??[];
             $local=LocalEvidence::describe($library,$req,$context);
             $owner=$library['cycle']['owners'][$id]??'';
             [$status,$actual,$gaps]=self::assess($req,$linked,$local);
-            $unique=array_unique(array_column($linked,'fact'));
-            if ($req['applicability']!=='Not Applicable') foreach ($unique as $key) $facts[$key]=true;
-            // A contradictory reading from another selected scope needs investigation.
+            $unique=array_fill_keys(array_column($linked,'fact'),true);
+            if ($req['applicability']!=='Not Applicable') $facts+=$unique;
             if ($status==='Pass' && $req['method']===Evidence::VERIFICATION) {
-                foreach ($evidence as $other) {
-                    if (in_array($other['fact'],$unique,true) &&
-                        in_array($other['display_status'],['Warning','Fail','Error','Not Verified'],true)) {
-                        $status='Not Verified';
-                        $gaps[]='Reconcile the conflicting current finding for '.$other['scoped_id'].' before relying on this fact.';
-                    }
-                }
-            }
-            // Multiple scopes can describe a single observation. Do not award another
-            // technical pass when the same facts have already supplied all the proof.
-            if ($status==='Pass' && $req['method']===Evidence::VERIFICATION) {
-                if (!array_diff($unique,array_keys($used))) {
+                // Include conflicting readings from unmapped scopes, in original evidence order.
+                $matches=[];
+                foreach ($unique as $fact=>$_) $matches+=$conflicts[$fact]??[];
+                if ($matches) {
+                    ksort($matches);
+                    foreach ($matches as $check) $gaps[]='Reconcile the conflicting current finding for '.$check.' before relying on this fact.';
+                    $status='Not Verified';
+                } elseif (!array_diff_key($unique,$used)) {
                     $status='Observed';
                     $gaps[]='The same technical facts already support another criterion. Obtain independent evidence or consolidate mappings.';
                 } else {
-                    foreach ($unique as $key) $used[$key]=true;
+                    $used+=$unique;
                 }
             }
             $verified=$status==='Pass';
@@ -93,15 +91,17 @@ final class Packet
             if ($req['applicability']==='Not Applicable') { ++$summary['excluded']; continue; }
             ++$summary['applicable'];
             if ($verified) ++$summary['verified'];
+            else $unresolved[]=$id;
             if ($req['applicability']==='Deferred') ++$summary['deferred'];
             if ($status==='Not Run') ++$summary['not_run'];
             if ($status==='Observed') ++$summary['observed'];
         }
         $summary['facts']=count($facts);
-        $summary['unresolved']=$summary['applicable']-$summary['verified'];
+        $summary['unresolved']=count($unresolved);
         $summary['incomplete']=!$summary['applicable'] || $summary['unresolved']>0;
-        $changes=self::changes($runs[0]??null,$baseline,$rows);
-        $findings=self::findings($rows,$runs,$baseline,$changes);
+        $changes=self::changes($runs[0]??null,$baseline,$mapping);
+        $findings=['requirements'=>$unresolved,'technical'=>$technical,
+            'comparison_gaps'=>self::comparisonGaps($runs[0]??null,$baseline,$changes)];
         $review=Review::build($library,$rows,$findings,$previousLibrary);
         $criteria_changes=self::criteriaChanges($previousLibrary,$library,$category);
         $previous_library=$previousLibrary['id']??'';
@@ -117,8 +117,8 @@ final class Packet
 
     private static function assertRun(array $run,string $site): void
     {
-        if (!EvidenceReader::labelled($site) || $run['site']!==$site ||
-            !in_array($run['kind'],['review','profile','self'],true) || !preg_match('/^[a-f0-9]{24}$/D',$run['id'])) {
+        if (!Library::labelled($site) || $run['site']!==$site ||
+            !in_array($run['kind'],['review','profile','self'],true) || !Evidence::validId($run['id'])) {
             throw new InputError('Evidence must have the same explicit environment and instance alias.');
         }
         foreach ($run['rows'] as $key=>$item) {
@@ -151,7 +151,7 @@ final class Packet
             if ($req['manual_actual']==='' || $req['manual_date']==='') $gaps[]='Outcome or execution date missing.';
             if ($req['review']!=='Reviewed' && $status==='Pass') $gaps[]='Local review pending.';
             if ($status==='Pass' && $gaps) $status='Not Verified';
-            if (in_array($status,['Warning','Fail','Error','Not Verified'],true)) $gaps[]='Resolve the local finding and document follow-up.';
+            if (in_array($status,self::FINDING_STATUSES,true)) $gaps[]='Resolve the local finding and document follow-up.';
             return [$status,$req['manual_actual']!==''?$req['manual_actual']:'No local outcome recorded',$gaps];
         }
         if (!$linked) return ['Not Run','No matched observation',array_merge($gaps,[
@@ -183,33 +183,37 @@ final class Packet
         return [$gaps?'Not Verified':'Pass',$actual,$gaps];
     }
 
-    /** One register for the summary, standalone change report and exports. Keep technical
-     * observations separate from the count of qualified requirements. */
-    private static function findings(array $rows,array $runs,?array $baseline,array $changes): array
+    /** Index the selected scope once. Keep evidence in run order and include unmapped findings. */
+    private static function index(array $requirements,array $runs): array
     {
-        $requirements=$technical=$comparison_gaps=$mapping=[];
-        foreach ($rows as $id=>$row) {
-            if (!$row['verified'] && $row['applicability']!=='Not Applicable') $requirements[]=$id;
+        $mapping=$links=$technical=[];
+        foreach ($requirements as $id=>$row) {
             foreach ($row['checks'] as $check) $mapping[$check][]=$id;
         }
         foreach ($runs as $i=>$run) {
             foreach ($run['rows'] as $check=>$item) {
-                if (in_array($item['display_status'],['Warning','Fail','Error','Not Verified'],true)) {
-                    $technical[]=$item+['requirements'=>$mapping[$check]??[],'primary'=>$i===0];
+                $ids=$mapping[$check]??[];
+                foreach ($ids as $id) $links[$id][]=$item;
+                if (in_array($item['display_status'],self::FINDING_STATUSES,true)) {
+                    $technical[]=$item+['requirements'=>$ids,'primary'=>$i===0];
                 }
             }
         }
-        if (!$runs) $comparison_gaps[]='No comparison run selected. Technical impact has not been evaluated.';
-        elseif (!$baseline) $comparison_gaps[]=($runs[0]['baseline']!==''
-            ? 'Original baseline unavailable · '.$runs[0]['baseline'] : 'No baseline selected').'. Changes cannot be assessed.';
-        else {
-            foreach ($changes as $change) {
-                if (in_array($change['comparison'],['Outside current scope','New in scope','Library changed · review comparability'],true)) {
-                    $comparison_gaps[]=$change['scoped_id'].' · '.$change['comparison'].'. Assess the impact separately.';
-                }
+        return [$mapping,$links,$technical];
+    }
+
+    private static function comparisonGaps(?array $run,?array $baseline,array $changes): array
+    {
+        if (!$run) return ['No comparison run selected. Technical impact has not been evaluated.'];
+        if (!$baseline) return [($run['baseline']!==''
+            ? 'Original baseline unavailable · '.$run['baseline'] : 'No baseline selected').'. Changes cannot be assessed.'];
+        $gaps=[];
+        foreach ($changes as $change) {
+            if (in_array($change['comparison'],['Outside current scope','New in scope','Library changed · review comparability'],true)) {
+                $gaps[]=$change['scoped_id'].' · '.$change['comparison'].'. Assess the impact separately.';
             }
         }
-        return compact('requirements','technical','comparison_gaps');
+        return $gaps;
     }
 
     private static function criteriaChanges(?array $prior,array $current,string $category): array
@@ -230,7 +234,7 @@ final class Packet
         return $out;
     }
 
-    private static function changes(?array $run,?array $base,array $requirements): array
+    private static function changes(?array $run,?array $base,array $mapping): array
     {
         if (!$run || !$base) return [];
         $changes=[];
@@ -256,9 +260,8 @@ final class Packet
                 $previous!==$actual || $status!==$previous_status=>'Changed',
                 default=>'Unchanged'
             };
-            $mapped=[];
-            foreach ($requirements as $id=>$req) if (in_array($scoped_id,$req['checks'],true)) $mapped[]=$id;
-            $changes[]=compact('scoped_id','previous','actual','previous_expected','expected','status','previous_status','comparison')+['requirements'=>$mapped];
+            $changes[]=compact('scoped_id','previous','actual','previous_expected','expected','status','previous_status','comparison')
+                +['requirements'=>$mapping[$scoped_id]??[]];
         }
         return $changes;
     }

@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.6.0 · Requirements and validation documentation · DEV candidate**
+**v0.6.1 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -105,6 +105,8 @@ New profile and self-check snapshots retain these fields. Archived profile runs 
 - Retain the report with the site label, installed versions, test library version, UTC execution time, baseline ID where relevant and independent release receipt. Keep the review record in controlled local storage. An operator-entered alias does not authenticate a host. A checksum cannot establish reviewer identity or recover a deleted log.
 
 Investigate discrepancies and record their effect, action taken and retest reference. Document any unresolved gap and the site’s decision separately. Larissa does not issue approvals, electronic signatures, certificates or compliance determinations.
+
+When the same run ID appears twice in a loaded history or a lookup returns more than one match, preserve the source log and investigate. Never substitute the newest match. If a comparison has lost its original baseline, retain the gap in the change record. A new run can provide evidence for a new assessment but cannot recreate the missing original.
 
 ## Scope of this release
 

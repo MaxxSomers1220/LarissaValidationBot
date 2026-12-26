@@ -22,9 +22,26 @@ FILES = (
     "config.json", "LarissaExternalModule.php", "README.md", "docs/methodology.md",
     "dashboard.php", "run.php", "export.php",
     "assets/larissa.css", "assets/larissa.js",
-    "lib/Facts.php", "lib/Evidence.php", "lib/Checks.php", "lib/Controller.php", "lib/Dashboard.php",
+    "lib/Facts.php", "lib/Evidence.php", "lib/Checks.php", "lib/Controller.php", "lib/Dashboard.php", "lib/Download.php",
     "lib/History.php", "lib/Legacy.php", "lib/Report.php", "lib/Review.php",
 )
+VERSION_FIELDS = {
+    "LarissaExternalModule.php": b"public const VERSION",
+    "profiles/Library.php": b"const VERSION",
+    "validation/Packet.php": b"private const VERSION",
+}
+
+
+def release_version(content):
+    versions = set()
+    for name, field in VERSION_FIELDS.items():
+        matches = re.findall(rb"^[ \t]*" + field + rb"\s*=\s*'(\d+\.\d+\.\d+)';", content[name], re.M)
+        if len(matches) != 1:
+            raise ValueError(f"Expected one semantic version in {name}")
+        versions.add(matches[0])
+    if len(versions) != 1:
+        raise ValueError("Module, profile and packet versions must match")
+    return versions.pop().decode("ascii")
 
 
 def source(name):
@@ -40,15 +57,12 @@ def source(name):
 
 def build():
     content = {name: source(name) for name in sorted(FILES)}
-    version = re.search(rb"public const VERSION = '([0-9]+\.[0-9]+\.[0-9]+)';",
-                        content["LarissaExternalModule.php"])
-    if not version:
-        raise ValueError("Missing semantic version")
-    prefix = "larissa_v" + version.group(1).decode("ascii")
+    version = release_version(content)
+    prefix = "larissa_v" + version
     config = json.loads(content["config.json"])
     if config["namespace"] != "RigbysCloud\\LarissaExternalModule" or config["framework-version"] != 17:
         raise ValueError("Review the module identity and framework version")
-    manifest = {"version":version.group(1).decode("ascii"),
+    manifest = {"version":version,
                 "files":{name:hashlib.sha256(data).hexdigest() for name,data in content.items()}}
     content["manifest.json"] = (json.dumps(manifest,sort_keys=True,indent=2)+"\n").encode()
     buffer = io.BytesIO()
@@ -77,19 +91,17 @@ def build():
     dist.mkdir(exist_ok=True)
     output = dist / (prefix + ".zip")
     data = buffer.getvalue()
-    if output.is_symlink() or (output.exists() and output.read_bytes() != data):
-        raise FileExistsError("Move the previous build before making a different archive")
-    if not output.exists():
-        with output.open("xb") as stream:
-            stream.write(data)
     checksums = (hashlib.sha256(data).hexdigest()+"  "+output.name+"\n"+
                  hashlib.sha256(content["manifest.json"]).hexdigest()+"  "+prefix+"/manifest.json\n")
-    receipt = dist / (prefix + ".sha256")
-    if receipt.is_symlink() or (receipt.exists() and receipt.read_text()!=checksums):
-        raise FileExistsError("Conflicting receipt")
-    if not receipt.exists():
-        with receipt.open("x") as stream:
-            stream.write(checksums)
+    artifacts = {output: data, output.with_suffix(".sha256"): checksums.encode("ascii")}
+    # Check both destinations before writing either file.
+    for path, payload in artifacts.items():
+        if path.is_symlink() or (path.exists() and path.read_bytes() != payload):
+            raise FileExistsError(f"Move the previous build before replacing {path.name}")
+    for path, payload in artifacts.items():
+        if not path.exists():
+            with path.open("xb") as stream:
+                stream.write(payload)
     print(checksums,end="")
 
 

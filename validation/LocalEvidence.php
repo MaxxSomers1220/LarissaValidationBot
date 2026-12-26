@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule\Validation;
 
-use RigbysCloud\LarissaExternalModule\Facts;
+use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 
 /**
  * An execution and a later applicability decision are distinct records.
@@ -195,15 +195,10 @@ final class LocalEvidence
         ];
     }
 
-    private static function id($id): bool
-    {
-        return is_string($id) && preg_match('/^[a-f0-9]{24}$/D',$id)===1;
-    }
-
     private static function validContext($context): bool
     {
         if (!is_array($context) || array_keys($context)!==['cycle_id','change_reference','scope','release','baseline','baseline_date']
-            || !self::id($context['cycle_id'])) return false;
+            || !Evidence::validId($context['cycle_id'])) return false;
         foreach ($context as $value) if (!is_string($value)) return false;
         return Library::plain($context['change_reference'],1200)===$context['change_reference']
             && $context['scope']!=='' && Library::plain($context['scope'],120)===$context['scope']
@@ -218,7 +213,7 @@ final class LocalEvidence
         $cycle=$library['cycle'];
         $rows=$library['requirements'];
         $error=new InputError('Malformed local evidence history.');
-        if (!is_array($cycle) || array_keys($cycle)!==['id','owners','records','cleared'] || !self::id($cycle['id'])) throw $error;
+        if (!is_array($cycle) || array_keys($cycle)!==['id','owners','records','cleared'] || !Evidence::validId($cycle['id'])) throw $error;
         foreach (['owners','records','cleared'] as $key) {
             if (!is_array($cycle[$key]) || array_diff_key($cycle[$key],$rows)) throw $error;
         }
@@ -232,7 +227,7 @@ final class LocalEvidence
         foreach ($cycle['records'] as $id=>$record) {
             $row=$rows[$id];
             if (!is_array($record) || array_diff_key($record,array_flip(['origin','revision','tester','retest','result','decision'])) ||
-                count($record)!==6 || !self::id($record['revision']) || !is_string($record['tester']) ||
+                count($record)!==6 || !Evidence::validId($record['revision']) || !is_string($record['tester']) ||
                 Library::plain($record['tester'],48)!==$record['tester'] || !is_bool($record['retest']) ||
                 ($record['retest'] && ($record['tester']==='' || $row['retest']==='' || $record['origin']===null)) ||
                 $row['manual_status']==='Not Run' || $record['result']!==self::resultKey($row,$record['retest']) ||
@@ -240,7 +235,7 @@ final class LocalEvidence
             $d=$record['decision'];
             if ($d===null) continue;
             if (!is_array($d) || array_keys($d)!==array_merge(self::DECISION,['context','revision']) ||
-                !self::id($d['revision']) || !self::validContext($d['context']) || $row['manual_status']!=='Pass') throw $error;
+                !Evidence::validId($d['revision']) || !self::validContext($d['context']) || $row['manual_status']!=='Pass') throw $error;
             $fields=self::fields($d);
             foreach (self::DECISION as $key) if ($fields[$key]==='' || $fields[$key]!==$d[$key]) throw $error;
             if ($d['reviewed_on']<$row['manual_date'] || $d['reviewed_on']<$d['context']['baseline_date']) throw $error;

@@ -13,6 +13,11 @@ final class Evidence
     public const MANUAL = 'Manual verification';
     public const DOCUMENTARY = 'Documentary evidence';
 
+    public static function validId($id): bool
+    {
+        return is_string($id) && preg_match('/^[a-f0-9]{24}$/D', $id) === 1;
+    }
+
     public static function document(string $kind, string $id, string $site, string $startedUtc,
         string $redcap, string $module, string $library, string $scope): array
     {

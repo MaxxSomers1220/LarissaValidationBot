@@ -8,18 +8,21 @@ namespace RigbysCloud\LarissaExternalModule {
         public array $rows=[];
         public int $lookups=0;
         public int $writes=0;
+        public int $fetched=0;
+        public bool $wrongReceipt=false;
         public function queryLogs(string $query,array $params): object
         {
-            if ($params[0]!=='Larissa profile verification') throw new \LogicException();
+            if ($params[0]!=='Larissa profile verification' || str_contains($query,'username')) throw new \LogicException();
             $rows=$this->rows;
             $limit=25;
             if (isset($params[1])) {
-                if (!str_contains($query,'AND lr_run = ?') || !Profiles\validProfileId($params[1])) throw new \LogicException();
+                if (!str_contains($query,'AND lr_run = ?') || !Evidence::validId($params[1])) throw new \LogicException();
                 $this->lookups++;
                 $rows=array_filter($rows,fn($row)=>$row['lr_run']===$params[1]);
                 $limit=2;
             }
             if (!str_ends_with($query,'LIMIT '.$limit)) throw new \LogicException();
+            $this->fetched+=min($limit,count($rows));
             return new class(array_slice($rows,0,$limit)) {
                 public function __construct(private array $rows) {}
                 public function fetch_assoc() {return array_shift($this->rows);}
@@ -28,8 +31,9 @@ namespace RigbysCloud\LarissaExternalModule {
         public function log(string $event,array $fields): int
         {
             if ($event!=='Larissa profile verification') throw new \LogicException();
-            array_unshift($this->rows,$fields);
-            return ++$this->writes;
+            $receipt=++$this->writes;
+            array_unshift($this->rows,['log_id'=>$receipt]+$fields);
+            return $this->wrongReceipt?$receipt+1:$receipt;
         }
     }
 }
@@ -82,11 +86,31 @@ namespace RigbysCloud\LarissaExternalModule\Profiles {
     $page(['base'=>$quick['run_id']]+$start);
     $page(['base'=>str_repeat('0',24)]+$start);
     expect(!$host->writes,'old, partial and missing references rejected');
+    $host->fetched=0;
     expect(str_contains($page($start),'Baseline '.$id) && $host->writes===1,'older reference used');
+    expect($host->fetched===27,'25 recent rows, one older reference and one write confirmation');
     expect(str_contains($page($start),'Wait ten') && $host->writes===1,'older reference cannot bypass cooldown');
     $missing=$page(['action'=>'json','history'=>str_repeat('0',24)]);
     expect(http_response_code()===404 && !str_contains($missing,'sha256'),'missing selection never exports latest');
     $valid=$host->rows;
+    $host->fetched=0;
+    expect($repo->find($id)['sha256']===$saved['sha256'] && $host->fetched===1,'direct ID lookup reads one intact snapshot');
+    expect($repo->find(str_repeat('0',24))===null,'unavailable ID');
+    foreach (['duplicate','corrupt'] as $issue) {
+        $host->rows=$issue==='duplicate'?[evidence($saved),evidence($saved)]:[['lr_run'=>$id,'lr_evidence'=>'{}']];
+        try {
+            $repo->find($id);
+            throw new \LogicException('Accepted '.$issue.' lookup');
+        } catch (\RuntimeException) {}
+    }
+    $unconfirmed=new \RigbysCloud\LarissaExternalModule\LarissaExternalModule();
+    $unconfirmed->wrongReceipt=true;
+    try {
+        (new LogRepository($unconfirmed))->transaction(fn($state)=>record($state,$env,'quick',false,''));
+        throw new \LogicException('Accepted write to the wrong log ID');
+    } catch (\RuntimeException) {
+        expect($unconfirmed->writes===1 && $unconfirmed->fetched===1,'mismatched receipt rejected at readback');
+    }
     foreach (['bad-json','checksum','shape','wrong-environment','duplicate'] as $issue) {
         $host->rows=$valid;
         $bad=json_decode($host->rows[1]['lr_evidence'],true);

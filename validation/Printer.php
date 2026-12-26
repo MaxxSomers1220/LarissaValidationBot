@@ -32,6 +32,10 @@ final class Printer
     private array $rows;
     private array $plan;
     private array $summary;
+    private array $categories;
+    private array $mappings = [];
+    private array $groups;
+    private string $followUp;
 
     private function __construct(private array $packet)
     {
@@ -101,12 +105,13 @@ final class Printer
     private static function table(array $columns, array $rows, string $style=''): string
     {
         $head = '<table class="'.$style.'"><thead><tr>';
+        $labels = [];
         foreach ($columns as $title=>$width) {
-            $head .= '<th scope="col" style="width:'.$width.'%">'.self::e($title).'</th>';
+            $labels[] = $title = self::e($title);
+            $head .= '<th scope="col" style="width:'.$width.'%">'.$title.'</th>';
         }
         $head .= '</tr></thead><tbody>';
         $end = '</tbody></table>';
-        $labels = array_map([self::class,'e'], array_keys($columns));
         $html = '';
         $open = false;
         foreach ($rows as $row) {
@@ -114,7 +119,7 @@ final class Printer
             // headings and cells but let long procedures or many check IDs flow over pages.
             foreach ($row as $cell) {
                 $lines = substr_count($cell, "\n") + substr_count($cell, '<br>') + substr_count($cell, '<div>');
-                if ($lines < 16 && strlen(strip_tags($cell)) <= 460) continue;
+                if ($lines < 16 && (strlen($cell) <= 460 || strlen(strip_tags($cell)) <= 460)) continue;
                 if ($open) $html .= $end;
                 $open = false;
                 $html .= '<section class="expanded">';
@@ -181,9 +186,8 @@ final class Printer
         $html .= $p['example']
             ? '<aside><b>Illustrative sample only.</b> All requirements, runs, results and changes are fictional. No live REDCap DEV instance was accessed. These examples carry no institutional or regulatory approval.</aside>'
             : '<aside><b>For review.</b> This packet consolidates selected evidence for institutional review. Only authorized personnel can decide whether to accept risks, approve validation or release a system.</aside>';
-        $results = array_count_values(array_column($this->rows, 'status'));
         $metrics = $p['example'] && !isset($p['review'])
-            ? ['Verified'=>$this->summary['verified'],'Not Verified'=>$results['Not Verified'] ?? 0,'Not Run'=>$this->summary['not_run']]
+            ? ['Verified'=>$this->summary['verified'],'Not Verified'=>array_count_values(array_column($this->rows, 'status'))['Not Verified'] ?? 0,'Not Run'=>$this->summary['not_run']]
             : ['Requirements verified'=>$this->summary['verified'], 'Unresolved'=>$this->summary['unresolved'],
                 'Of these, Not Run'=>$this->summary['not_run']];
         $html .= '<p><b>Scope</b> &nbsp;'.$this->scope().'</p><p class="note"><b>Packet</b> '.self::e($p['id'])
@@ -191,9 +195,7 @@ final class Printer
             .(int)$p['library']['revision'].' · '.self::e($p['library']['id'] ?: 'No saved library').'</p>'
             .self::stats($metrics);
         if (isset($p['review'])) {
-            $headline=$this->summary['incomplete']?'Validation evidence remains incomplete.':
-                ($p['review']['items']?'Selected criteria supported. Review items remain.':'Institutional review required.');
-            $html.='<aside><b>'.$headline.'</b>'.$this->priorities(true).'</aside>';
+            $html.='<aside>'.$this->headline().$this->priorities(true).'</aside>';
         }
         $register = [];
         foreach (self::TITLES as $code=>$title) {
@@ -242,15 +244,6 @@ final class Printer
     private function masterPlan(): string
     {
         $plan = $this->plan;
-        $strategy = [];
-        foreach (['IQ','OQ','PQ','Other'] as $category) {
-            $selected = $this->category($category);
-            if (!$selected && $category === 'Other') continue;
-            $methods = array_unique(array_column($selected, 'method'));
-            $strategy[] = [self::TITLES[$category] ?? 'Other requirements',
-                $methods ? self::e(implode(', ', $methods)) : 'No requirements selected',
-                self::e($this->packet['documents'][$category] ?? $this->packet['documents']['RTM'])];
-        }
         $controls = [];
         foreach (['responsibilities'=>'Responsibilities','acceptance'=>'Acceptance criteria','maintenance'=>'Maintenance',
             'retention'=>'Evidence retention','change_control'=>'Change control'] as $key=>$label) {
@@ -258,33 +251,62 @@ final class Printer
         }
         return '<h2>Purpose and intended use</h2><p>'.self::input($plan['intended_use']).'</p>'
             .'<h2>Validation scope and strategy</h2><p>'.self::input($plan['strategy']).'</p>'
-            .self::table(['Area'=>27,'Verification methods'=>32,'Reference'=>41], $strategy, 'compact')
+            .$this->qualificationIndex(true)
             .'<h2>Institutional controls</h2>'.self::table(['Control'=>25,'Local plan'=>75], $controls, 'compact')
             .$this->review();
     }
 
-    private function category(string $category): array
+    /** The plan, qualifications and summary share the same ordered requirement groups. */
+    private function categories(): array
     {
-        return array_filter($this->rows, static fn($r)=>$r['category'] === $category);
+        if (!isset($this->categories)) {
+            $this->categories = array_fill_keys(Library::CATEGORIES, []);
+            foreach ($this->rows as $row) $this->categories[$row['category']][] = $row;
+            if (!$this->categories['Other']) unset($this->categories['Other']);
+        }
+        return $this->categories;
     }
 
+    private function qualificationIndex(bool $plan): string
+    {
+        $rows = [];
+        $docs = $this->packet['documents'];
+        foreach ($this->categories() as $category=>$area) {
+            if ($plan) {
+                $label = self::TITLES[$category] ?? 'Other requirements';
+                $methods = array_unique(array_column($area, 'method'));
+                $detail = $methods ? self::e(implode(', ', $methods)) : 'No requirements selected';
+            } else {
+                $label = self::e($category);
+                $detail = $area ? self::counts($area) : 'No requirements in scope';
+            }
+            $rows[] = [$label, $detail, self::e($docs[$category] ?? $docs['RTM'])];
+        }
+        return $plan
+            ? self::table(['Area'=>27,'Verification methods'=>32,'Reference'=>41], $rows, 'compact')
+            : self::table(['Area'=>11,'Requirement results'=>45,'Report reference'=>44], $rows, 'compact trace');
+    }
+
+    /** Index the linked evidence once per requirement, retaining missing checks and original order. */
     private function mapping(array $row): string
     {
+        $id = $row['id'];
+        if (isset($this->mappings[$id])) return $this->mappings[$id];
+        $sources = [];
+        foreach ($row['evidence'] as $e) {
+            $check = $e['scoped_id'];
+            foreach ($this->packet['runs'] as $i=>$run) {
+                if ($e['run_id'] === $run['id'] && isset($run['rows'][$check])) $sources[$check][] = 'E'.($i+1);
+            }
+        }
         $ids = [];
         foreach ($row['checks'] as $check) {
-            $sources = [];
-            foreach ($row['evidence'] as $e) {
-                if ($e['scoped_id'] !== $check) continue;
-                foreach ($this->packet['runs'] as $i=>$run) {
-                    if ($e['run_id'] === $run['id'] && isset($run['rows'][$check])) $sources[] = 'E'.($i+1);
-                }
-            }
-            $ids[] = self::e($check).' · '.($sources ? implode(', ', $sources) : 'Missing');
+            $ids[] = self::e($check).' · '.(isset($sources[$check]) ? implode(', ', $sources[$check]) : 'Missing');
         }
         foreach ($row['procedures'] as $procedure) $ids[] = self::e($procedure);
         if ($row['references']) $ids[] = '<b>Ref.</b> '.self::e(implode(', ', $row['references']));
         $ids[] = '<span class="muted">'.self::e($row['method']).'</span>';
-        return implode('<br>', $ids);
+        return $this->mappings[$id] = implode('<br>', $ids);
     }
 
     private static function actual(array $row): string
@@ -296,7 +318,7 @@ final class Printer
     private function functionalTests(string $view): string
     {
         $p=$this->packet;
-        $groups=Packet::testGroups($p['runs']);
+        $groups=$this->groups ??= Packet::testGroups($p['runs']);
         if (!$groups) return '';
         $first=reset($groups);
         $source=reset($first)['document_id'];
@@ -344,7 +366,7 @@ final class Printer
 
     private function qualification(string $code): string
     {
-        $area = $this->category($code);
+        $area = $this->categories()[$code];
         $tests = $code==='OQ' ? $this->functionalTests('OQ') : '';
         $html = match ($code) {
             'IQ'=>'',
@@ -643,16 +665,30 @@ final class Printer
         return $html;
     }
 
+    private function headline(bool $explain=false): string
+    {
+        [$title, $detail] = match (true) {
+            $this->summary['incomplete'] => ['Validation evidence remains incomplete.',
+                'Confirm the applicable scope and obtain the outstanding evidence before drawing a validation conclusion.'],
+            !empty($this->packet['review']['items']) => ['Selected criteria supported. Review items remain.',
+                'Confirm the scope and check the evidence below before drawing a conclusion.'],
+            default => ['Institutional review required.',
+                'All applicable criteria in this scope have supporting results. Review completeness, risks and limitations before making a decision.'],
+        };
+        return '<b>'.$title.'</b>'.($explain ? ' '.$detail : '');
+    }
+
+    /** The summary and change report use exactly the same recorded follow-up. */
+    private function followUp(): string
+    {
+        return $this->followUp ??= $this->localEvidence($this->rows).$this->history()
+            .($this->deviations($this->rows) ?: '<p class="note">No deviations or exceptions recorded in this scope.</p>');
+    }
+
     private function summaryReport(): string
     {
         $s = $this->summary;
-        $html = $s['incomplete']
-            ? '<aside><b>Validation evidence remains incomplete.</b> Confirm the applicable scope and obtain the outstanding evidence before drawing a validation conclusion.</aside>'
-            : '<aside><b>Institutional review required.</b> All applicable criteria in this scope have supporting results. Review completeness, risks and limitations before making a decision.</aside>';
-        if (!$s['incomplete'] && !empty($this->packet['review']['items'])) {
-            $html='<aside><b>Selected criteria supported. Review items remain.</b> Confirm the scope and check the evidence below before drawing a conclusion.</aside>';
-        }
-        $html .= $this->coverage().$this->reviewItems()
+        $html = '<aside>'.$this->headline(true).'</aside>'.$this->coverage().$this->reviewItems()
             .'<h2>Activities and verification results</h2>';
         foreach ($this->packet['runs'] as $i=>$run) {
             $html .= '<p><b>E'.($i+1).' · '.self::e($run['profile']).'</b> &nbsp;'.self::counts($run['rows'], 'display_status').'</p>';
@@ -660,18 +696,9 @@ final class Printer
         $html .= '<p class="note">'.(int)$s['facts'].(isset($this->packet['review']) && $s['facts']===1 ? ' distinct technical fact' : ' distinct technical facts')
             .' linked. Repeated observations do not increase coverage.</p>'
             .$this->functionalTests('VSR').$this->technicalFindings(false);
-        $qualifications = [];
-        foreach (['IQ','OQ','PQ','Other'] as $category) {
-            $area = $this->category($category);
-            if ($category === 'Other' && !$area) continue;
-            $qualifications[] = [$category, $area ? self::counts($area) : 'No requirements in scope',
-                self::e($this->packet['documents'][$category] ?? $this->packet['documents']['RTM'])];
-        }
-        $html .= self::table(['Area'=>11,'Requirement results'=>45,'Report reference'=>44], $qualifications, 'compact trace')
+        $html .= $this->qualificationIndex(false)
             .'<h2>Outstanding evidence</h2>'.($s['applicable'] ? $this->gaps($this->openRequirements()) : '<p>No applicable criteria. Confirm requirements and scope.</p>')
-            .$this->localEvidence($this->rows).$this->history()
-            .($this->deviations($this->rows) ?: '<p class="note">No deviations or exceptions recorded in this scope.</p>')
-            .'<h2>Remaining risks</h2>';
+            .$this->followUp().'<h2>Remaining risks</h2>';
         $risks = [];
         foreach ($this->riskGroups() as $group) {
             $r = $group[0];
@@ -729,8 +756,7 @@ final class Printer
         } elseif (!$this->summary['applicable']) {
             $html .= '<p>No applicable criteria. Confirm requirements and scope.</p>';
         }
-        return $html.$this->localEvidence($this->rows).$this->history()
-            .($this->deviations($this->rows) ?: '<p class="note">No deviations or exceptions recorded in this scope.</p>')
+        return $html.$this->followUp()
             .'<p class="note">Review the criteria in '.self::e($p['documents']['RTM']).'. Record impact, authorization and closure in the institutional change record.</p>'
             .$this->review();
     }
@@ -742,11 +768,7 @@ final class Printer
         $missing = $original === '' ? 'No baseline selected' : 'Original baseline unavailable · '.self::e($original);
         $html = '';
         if (isset($p['findings'])) {
-            $message = $this->summary['incomplete'] ? 'Validation evidence remains incomplete.' : 'Institutional review required.';
-            if (!$this->summary['incomplete'] && !empty($p['review']['items'])) {
-                $message='Selected criteria supported. Review items remain.';
-            }
-            $html .= '<aside><b>'.$message.'</b><br>Unresolved requirements <b>'.(int)$this->summary['unresolved']
+            $html .= '<aside>'.$this->headline().'<br>Unresolved requirements <b>'.(int)$this->summary['unresolved']
                 .'</b> · Current technical findings <b>'.count($p['findings']['technical']).'</b> · Counts can overlap.'.$this->priorities().'</aside>';
         }
         $html .= '<h2>Change definition</h2>'.self::table(['Field'=>23,'Change record'=>77], [

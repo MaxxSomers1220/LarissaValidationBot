@@ -1,5 +1,12 @@
 # Release history
 
+## 0.6.1 · Evidence and reporting cleanup · DEV candidate
+
+- Validate profile logs one at a time when selecting evidence. Expand only the requested runs and baseline, and reuse identical dashboard check definitions within the request.
+- Index mappings and conflicting facts once, assess edits once and reuse CSV context. Share one edit form across the requirement list and one download policy across all three report sources.
+- Reject conflicting source IDs, ambiguous older lookups and unexpected uploads. Check matching release versions at packaging time. Keep native logs, stored assessments and the v0.6.0 profile fingerprint intact.
+- Remove the superseded v0.3.1 staging tree, unused mock storage and redundant wrappers. Add a repeatable offline benchmark and historical replay tests through v0.6.0.
+
 ## 0.6.0 · Automated logic and functional testing · DEV candidate
 
 - Added a focused profile with 18 synthetic cases across six visibility rules, three calls to framework helper APIs with controlled inputs, and three tests of Larissa evidence functions. Individual tests, operational qualification, full verification and upgrade comparisons share the same execution path.

@@ -9,7 +9,7 @@ if (!class_exists(\ExternalModules\AbstractExternalModule::class)) {
 
 class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
 {
-    public const VERSION = '0.6.0';
+    public const VERSION = '0.6.1';
 
     public function larissaHasAccess(): bool
     {
@@ -29,12 +29,6 @@ class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
 
     private function larissaController(): Controller
     {
-        require_once __DIR__ . '/lib/Checks.php';
-        require_once __DIR__ . '/lib/Legacy.php';
-        require_once __DIR__ . '/lib/Review.php';
-        require_once __DIR__ . '/lib/History.php';
-        require_once __DIR__ . '/lib/Report.php';
-        require_once __DIR__ . '/lib/Dashboard.php';
         require_once __DIR__ . '/lib/Controller.php';
         return new Controller($this);
     }
@@ -68,7 +62,7 @@ class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
         if ($action !== 'larissa-run' || !is_array($payload)
             || !in_array($project_id, [null, '', false, 0, '0'], true)
             || !in_array($record, [null, '', false], true) || !empty($survey_hash) || !empty($survey_queue_hash)
-            || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+            || !empty($_FILES) || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
             || in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site','same-site'], true)
             || !$this->larissaHasAccess()) {
             return ['ok'=>false, 'status'=>403];

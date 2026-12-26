@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule;
 
+require_once __DIR__.'/Checks.php';
+
 /** Append one snapshot per run. The old setting is read through a read-only adapter. */
 final class History
 {
@@ -16,19 +18,14 @@ final class History
 
     public function __construct(private LarissaExternalModule $module) {}
 
-    public static function validId($id): bool
+    private static function validRun($run, ?array $verifiedDefinitions = null): bool
     {
-        return is_string($id) && preg_match('/^[a-f0-9]{24}$/D', $id) === 1;
-    }
-
-    private static function validRun($run): bool
-    {
-        if (!is_array($run) || !self::validId($run['id'] ?? null)
+        if (!is_array($run) || !Evidence::validId($run['id'] ?? null)
             || !is_int($run['started'] ?? null) || $run['started'] < 0
-            || !Review::version($run['module'] ?? null) || !Review::version($run['library'] ?? null)
-            || (!Review::version($run['redcap'] ?? null) && ($run['redcap'] ?? '') !== 'Unavailable')
-            || !Review::version($run['php'] ?? null) || !Facts::validSite($run['site'] ?? null)
-            || (!Review::version($run['target'] ?? null) && !(($run['schema']??null)===3 && ($run['target']??null)===Facts::NO_TARGET))
+            || !Facts::version($run['module'] ?? null) || !Facts::version($run['library'] ?? null)
+            || (!Facts::version($run['redcap'] ?? null) && ($run['redcap'] ?? '') !== 'Unavailable')
+            || !Facts::version($run['php'] ?? null) || !Facts::validSite($run['site'] ?? null)
+            || (!Facts::version($run['target'] ?? null) && !(($run['schema']??null)===3 && ($run['target']??null)===Facts::NO_TARGET))
             || !is_int($run['days'] ?? null) || $run['days'] < 0 || $run['days'] > 3650
             || !is_array($run['definitions'] ?? null) || !is_array($run['results'] ?? null)
             || array_keys($run['definitions']) !== array_keys($run['results'])
@@ -36,14 +33,17 @@ final class History
         foreach ($run['changed'] as $id) {
             if (!is_string($id) || !isset($run['results'][$id])) { return false; }
         }
-        foreach ($run['results'] as $id=>$r) {
-            $def = $run['definitions'][$id] ?? null;
-            if (!is_string($id) || !preg_match('/^[A-Z]{2,8}-[0-9]{2,4}$/D', $id)
-                || !is_array($def) || array_keys($def) !== [0,1,2,3,4,5]
-                || !is_array($r) || count($r) !== 4 || !in_array($r['status'] ?? null, Checks::STATUSES, true)
+        foreach ($run['results'] as $r) {
+            if (!is_array($r) || count($r) !== 4 || !in_array($r['status'] ?? null, Checks::STATUSES, true)
                 || !is_string($r['actual'] ?? null)
                 || !preg_match('~^[a-zA-Z0-9][a-zA-Z0-9 ./_():+-]{0,95}$~D', $r['actual'])
                 || !is_int($r['at'] ?? null) || $r['at'] < 0 || !is_int($r['us'] ?? null) || $r['us'] < 0) { return false; }
+        }
+        // The ID lists must match above. Only identical dictionaries can reuse validation.
+        if ($run['definitions'] === $verifiedDefinitions) { return true; }
+        foreach ($run['definitions'] as $id=>$def) {
+            if (!is_string($id) || !preg_match('/^[A-Z]{2,8}-[0-9]{2,4}$/D', $id)
+                || !is_array($def) || array_keys($def) !== [0,1,2,3,4,5]) { return false; }
             foreach ($def as $item) {
                 if (!is_string($item) || strlen($item) > 600 || preg_match('/[\x00-\x1f]/', $item)) { return false; }
             }
@@ -58,6 +58,7 @@ final class History
             $raw = $this->module->getSystemSetting(self::LEGACY_KEY);
             if ($raw === null || $raw === false || $raw === '') { return []; }
             if (!is_string($raw) || strlen($raw) > 40000) { throw new \UnexpectedValueException(); }
+            require_once __DIR__.'/Legacy.php';
             $rows = json_decode($raw, true, 12, JSON_THROW_ON_ERROR);
             if (!is_array($rows) || count($rows) > 8 || array_values($rows) !== $rows) { throw new \UnexpectedValueException(); }
             foreach ($rows as $row) {
@@ -80,14 +81,18 @@ final class History
         return $runs;
     }
 
-    private function decode(array $row): ?array
+    private function decode(array $row, ?array $verifiedDefinitions = null): ?array
     {
         try {
             $json = $row['lr_evidence'] ?? null;
             if (!is_string($json) || strlen($json) > 60000) { throw new \UnexpectedValueException(); }
             $run = json_decode($json, true, 14, JSON_THROW_ON_ERROR);
             if (($run['schema'] ?? 0) === 2) { $run['site'] = Facts::UNLABELLED; }
-            if (!in_array($run['schema'] ?? 0,[2,3],true) || !self::validRun($run)
+            // Reuse the previous snapshot's dictionary only on a strict match, including its expectation.
+            if ($verifiedDefinitions !== null && ($run['definitions'] ?? null) === $verifiedDefinitions) {
+                $run['definitions'] = $verifiedDefinitions;
+            }
+            if (!in_array($run['schema'] ?? 0,[2,3],true) || !self::validRun($run, $verifiedDefinitions)
                 || $run['id'] !== ($row['lr_run'] ?? '') || (int)($row['log_id'] ?? 0) < 1) {
                 throw new \UnexpectedValueException();
             }
@@ -112,11 +117,15 @@ final class History
                 ? $this->module->queryLogs('SELECT log_id, username, lr_run, lr_evidence WHERE message = ? ORDER BY log_id DESC LIMIT 26', [self::EVENT])
                 : $this->module->queryLogs('SELECT log_id, username, lr_run, lr_evidence WHERE message = ? AND log_id < ? ORDER BY log_id DESC LIMIT 26', [self::EVENT, $before]);
             $n = 0;
+            $verifiedDefinitions = null;
             while ($row = $result->fetch_assoc()) {
                 if (++$n > self::LIMIT) { $this->more = true; break; }
                 $this->cursor = (int)$row['log_id'];
-                $run = $this->decode($row);
-                if ($run !== null) { $runs[] = $run; }
+                $run = $this->decode($row, $verifiedDefinitions);
+                if ($run !== null) {
+                    $verifiedDefinitions = $run['definitions'];
+                    $runs[] = $run;
+                }
             }
         } catch (\Throwable $e) {
             $this->offline = true;
@@ -126,18 +135,29 @@ final class History
             $runs = array_merge($runs, $this->legacy());
             usort($runs, static fn($a,$b) => ($b['started'] <=> $a['started']) ?: ($b['log_id'] <=> $a['log_id']));
         }
+        // Keep intact runs available for export, but never choose between duplicate IDs.
+        $counts = array_count_values(array_column($runs, 'id'));
+        if (count($counts) !== count($runs)) {
+            $this->incomplete = true;
+            $runs = array_values(array_filter($runs, static fn($run) => $counts[$run['id']] === 1));
+        }
         return $runs;
     }
 
     public function find(array $runs, string $id): ?array
     {
-        if (!self::validId($id)) { return null; }
+        if (!Evidence::validId($id)) { return null; }
         foreach ($runs as $run) { if ($run['id'] === $id) { return $run; } }
         try {
-            $q = $this->module->queryLogs('SELECT log_id, username, lr_run, lr_evidence WHERE message = ? AND lr_run = ? ORDER BY log_id DESC LIMIT 1',
+            $q = $this->module->queryLogs('SELECT log_id, username, lr_run, lr_evidence WHERE message = ? AND lr_run = ? ORDER BY log_id DESC LIMIT 2',
                 [self::EVENT, $id]);
             $row = $q->fetch_assoc();
-            return $row && ($row['lr_run'] ?? '') === $id ? $this->decode($row) : null;
+            if (!$row) { return null; }
+            if (($row['lr_run'] ?? '') !== $id || $q->fetch_assoc()) {
+                $this->incomplete = true;
+                return null;
+            }
+            return $this->decode($row);
         } catch (\Throwable $e) { $this->offline = true; return null; }
     }
 

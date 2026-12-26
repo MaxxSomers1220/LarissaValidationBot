@@ -5,6 +5,7 @@ namespace RigbysCloud\LarissaExternalModule;
 /** Shared readings and explicit, local site policy. Never export raw host settings. */
 final class Facts
 {
+    private const ALIAS = '/^[A-Za-z][A-Za-z0-9_-]{0,23}$/D';
     public const NO_TARGET = 'Not set';
     public const UNLABELLED = 'Unspecified';
     public const STAGES = ['DEV', 'TEST', 'UAT', 'STAGING', 'PROD'];
@@ -56,7 +57,7 @@ final class Facts
         $alias=self::setting($module,'larissa-site-code');
         if (($target!=='' && !self::version($target)) ||
             ($stage!=='' && !in_array($stage,self::STAGES,true)) ||
-            ($alias!=='' && !preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,23}$/D',$alias))) {
+            ($alias!=='' && !preg_match(self::ALIAS,$alias))) {
             throw new \UnexpectedValueException('Invalid site policy');
         }
         return ['target'=>$target==='' ? self::NO_TARGET : $target,
@@ -67,8 +68,8 @@ final class Facts
     {
         if (!is_string($site)) return false;
         $parts=explode(' / ',$site,2);
-        return in_array($parts[0],array_merge([self::UNLABELLED],self::STAGES),true)
-            && (!isset($parts[1]) || preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,23}$/D',$parts[1])===1);
+        return ($parts[0]===self::UNLABELLED || in_array($parts[0],self::STAGES,true))
+            && (!isset($parts[1]) || preg_match(self::ALIAS,$parts[1])===1);
     }
 
     public static function servicePolicy(LarissaExternalModule $module): array

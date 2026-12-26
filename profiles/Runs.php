@@ -6,8 +6,11 @@ require_once __DIR__.'/Report.php';
 
 use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 
-const PROFILES=['quick'=>'Quick health','all'=>'Full verification','before'=>'Pre-upgrade','after'=>'Post-upgrade','security'=>'Security review','install'=>'Installation qualification','operational'=>'Operational qualification',
-    'logic'=>'Logic and functional tests'];
+const PROFILES=[
+    'quick'=>'Quick health','all'=>'Full verification','before'=>'Pre-upgrade','after'=>'Post-upgrade',
+    'security'=>'Security review','install'=>'Installation qualification',
+    'operational'=>'Operational qualification','logic'=>'Logic and functional tests'
+];
 
 function scope(string $profile): array
 {
@@ -88,12 +91,15 @@ function revision(string $id): int
 
 function libraryFingerprint(): string
 {
+    // The request's definition catalogue and revision constants cannot change between rows.
+    static $fingerprint;
+    if ($fingerprint!==null) return $fingerprint;
     $definitions=[];
     foreach (library() as $id=>$entry) {
         $definitions[$id]=[revision($id),array_slice($entry,0,7),isset($entry[7])];
     }
     ksort($definitions);
-    return hash('sha256',json_encode($definitions,JSON_THROW_ON_ERROR));
+    return $fingerprint=hash('sha256',json_encode($definitions,JSON_THROW_ON_ERROR));
 }
 
 function compatible(array $run,bool $mock,bool $full=false,?string $site=null): bool

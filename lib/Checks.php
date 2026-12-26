@@ -44,16 +44,13 @@ final class Checks
         'Recovery testing' => 'Review the latest authorized recovery exercise record under local procedures. The module does not access backups.'
     ];
 
-    public static function release(): string { return Facts::release(); }
-    public static function phpRelease(): string { return Facts::phpRelease(); }
-
     private static function observe(LarissaExternalModule $module, string $id, string $target): array
     {
         switch ($id) {
             case 'ENV-01':
-                return Facts::releaseResult(self::release(),$target);
+                return Facts::releaseResult(Facts::release(),$target);
             case 'ENV-02':
-                return [PHP_VERSION_ID >= 80000 ? 'Pass' : 'Fail', self::phpRelease()];
+                return [PHP_VERSION_ID >= 80000 ? 'Pass' : 'Fail', Facts::phpRelease()];
             case 'ENV-03':
                 $zone = date_default_timezone_get();
                 if (!is_string($zone) || !preg_match('~^[A-Za-z0-9_+./-]{1,64}$~D', $zone)) {

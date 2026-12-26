@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule;
 
+require_once __DIR__.'/Review.php';
+
 final class Report
 {
     public const NOTICE = 'Technical observations only. Formal validation and approval require separate review.';

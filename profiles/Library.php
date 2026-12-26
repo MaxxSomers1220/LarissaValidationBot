@@ -8,7 +8,7 @@ require_once __DIR__.'/Branching.php';
 require_once __DIR__.'/Framework.php';
 require_once __DIR__.'/Functions.php';
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 
 function environment(\RigbysCloud\LarissaExternalModule\LarissaExternalModule $module): array
 {
@@ -34,12 +34,28 @@ function environment(\RigbysCloud\LarissaExternalModule\LarissaExternalModule $m
 
 function library(array $env=[]): array
 {
-    // Name, category, objective, method, expectation, limitation, evaluator
+    // Only policy-free definitions are safe to reuse. Never retain a host or its settings.
+    static $defaults;
+    return $env ? definitions($env) : ($defaults ??= definitions([]));
+}
+
+function serviceResult($value,string $expected): array
+{
+    [$status,$actual]=Facts::flag($value,$expected==='Enabled');
+    if ($expected==='No site requirement' && $status!=='Not Verified') $status='Not Applicable';
+    return [$status,$actual];
+}
+
+function definitions(array $env): array
+{
+    // Input, name, category, objective, method, expectation, limitation, evaluator
     $system='Environment';
     $service='Services';
     $security='Security';
     $detect=fn($v)=>$v===null ? null : ['Pass',$v];
     $target=$env['target']??Facts::NO_TARGET;
+    $api=$env['services']['api']??'No site requirement';
+    $survey=$env['services']['survey']??'No site requirement';
     $flag=fn($v)=>Facts::flag($v);
     $checks=[
         'ENV-01'=>['redcap','REDCap version',$system,'Identify the installed release','REDCAP_VERSION',Facts::versionExpectation($target),'Does not assess support lifecycle',fn($v)=>Facts::releaseResult($v,$target)],
@@ -47,23 +63,13 @@ function library(array $env=[]): array
         'ENV-03'=>['database','Database connectivity',$system,'Verify a constant query','Module query SELECT 1 AS probe','Returns 1','No tables or writes tested',fn($v)=>$v() ? ['Pass','Returned 1'] : ['Fail','Unexpected query result']],
         'ENV-04'=>['timezone','Server clock',$system,'Identify effective local time','PHP default timezone and clock','Valid timezone and timestamp','No comparison with trusted time',fn($v)=>['Pass',$v.' '.(new \DateTimeImmutable('now',new \DateTimeZone($v)))->format('c')]],
         'ENV-05'=>['https','HTTPS',$system,'Check request transport','Server HTTPS indicator','HTTPS enabled','Proxy termination may hide TLS. Certificates and redirects untested',fn($v)=>Facts::https($v)],
-        'CFG-01'=>['api','API configuration',$service,'Identify API enablement','api_enabled flag','No site requirement','No authenticated request',$flag],
-        'CFG-02'=>['survey','Survey configuration',$service,'Identify survey enablement','surveys_enabled flag','No site requirement','No project or survey inspected',$flag],
+        'CFG-01'=>['api','API configuration',$service,'Identify API enablement','api_enabled flag',$api,'No authenticated request',fn($v)=>serviceResult($v,$api)],
+        'CFG-02'=>['survey','Survey configuration',$service,'Identify survey enablement','surveys_enabled flag',$survey,'No project or survey inspected',fn($v)=>serviceResult($v,$survey)],
         'CFG-03'=>['framework','External module framework',$service,'Confirm framework loaded','Module inheritance','Framework class active','No other modules examined',$flag],
         'SEC-01'=>['auth','Authentication method',$security,'Identify configured authentication','Allowlisted auth_meth_global label','Recognized method','Login and enforcement untested',$detect],
         'SEC-02'=>['cookie','Secure session cookie',$security,'Check HTTPS cookie restriction','PHP session.cookie_secure','Enabled','Effective browser cookies untested',$flag],
         'SEC-03'=>['httpOnly','HttpOnly session cookie',$security,'Check script access restriction','PHP session.cookie_httponly','Enabled','Effective browser cookies untested',$flag]
     ];
-    foreach (['CFG-01'=>'api','CFG-02'=>'survey'] as $id=>$feature) {
-        $expected=$env['services'][$feature]??'No site requirement';
-        $checks[$id][5]=$expected;
-        $checks[$id][7]=static function($value) use ($expected) {
-            [$status,$actual]=Facts::flag($value,$expected==='Enabled');
-            if ($expected==='No site requirement' && $status!=='Not Verified') $status='Not Applicable';
-            return [$status,$actual];
-        };
-    }
-    $number=0;
     foreach (EXTENSIONS as $index=>$ext) {
         $required=in_array($ext,$env['required']??[],true);
         $checks['EXT-'.($index+1)]=[$ext,"PHP · $ext",'Runtime',"Identify $ext availability",'extension_loaded',
@@ -77,6 +83,7 @@ function library(array $env=[]): array
         $checks['INI-'.$key]=[$key,$key,$security,'Review effective PHP setting','ini_get',$wanted?'Enabled':'Disabled','Review against local policy',
             fn($v)=>Facts::flag($v,$wanted)];
     }
+    $number=0;
     foreach (['API availability'=>'Requires an endpoint probe','File repository'=>'No project files accessed','Background jobs'=>'No reliable scheduler signal mapped','Email configuration'=>'No safe provider indicator mapped'] as $name=>$reason) {
         $checks['SVC-'.(++$number)]=[null,$name,$service,'Verify '.$name,'Deferred','Service available',$reason,null];
     }
@@ -94,12 +101,13 @@ function execute(array $env,string $id,bool $mock): array
         'site'=>$env['site']??Facts::UNLABELLED,'target'=>$env['target']??Facts::NO_TARGET,
         'required_extensions'=>implode(', ',$env['required']??[])?:'None',
         'notice'=>'Automated findings only. No formal validation approval.','results'=>[]];
-    foreach ($checks as $key=>[$input,$name,$category,$objective,$method,$expected,$limitations,$evaluate]) {
-        if (!in_array($key,$scope,true)) continue;
+    foreach ($scope as $key) {
+        [$input,$name,$category,$objective,$method,$expected,$limitations,$evaluate]=$checks[$key];
         $timestamp=gmdate('c');
         $start=hrtime(true);
         try {
-            [$status,$actual]=($evaluate ? $evaluate($env[$input]??null) : null) ?? ['Not Verified','No supported observation'];
+            $value=$input===null ? null : ($env[$input]??null);
+            [$status,$actual]=($evaluate ? $evaluate($value) : null) ?? ['Not Verified','No supported observation'];
         } catch (\Throwable) {
             [$status,$actual]=['Error',str_starts_with($key,'OQ-')?'Test execution failed':'Observation failed'];
         }

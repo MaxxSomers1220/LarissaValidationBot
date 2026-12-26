@@ -10,7 +10,7 @@ const RELEASE_FILES = [
     'validation/Library.php', 'validation/LocalEvidence.php', 'validation/Packet.php', 'validation/Portal.php',
     'validation/Review.php','validation/Printer.php', 'validation/Workspace.php', 'validation/examples.json',
     'validation/print.css', 'validation/workspace.css',
-    'docs/methodology.md','lib/Evidence.php',
+    'docs/methodology.md','lib/Evidence.php','lib/Download.php',
     'config.json','LarissaExternalModule.php','README.md','dashboard.php','run.php','export.php',
     'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/Dashboard.php',
     'lib/History.php','lib/Legacy.php','lib/Report.php','lib/Review.php','profiles.php',

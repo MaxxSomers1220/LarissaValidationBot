@@ -3,10 +3,19 @@ import sys, tempfile, shutil
 from hashlib import sha256
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from verify_release import verify
+from package import VERSION_FIELDS, release_version
 
 source=Path(sys.argv[1])
 pin=sha256((source/'manifest.json').read_bytes()).hexdigest()
 verify(source,pin)
+files = {name: (source/name).read_bytes() for name in VERSION_FIELDS}
+version = release_version(files).encode("ascii")
+for name, data in files.items():
+    try:
+        release_version({**files, name: data.replace(version, b"99.999.999")})
+    except ValueError:
+        continue
+    raise AssertionError("Version drift accepted in " + name)
 for scenario in ['pin','manifest','extra','missing','modified','symlink']:
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)/source.name
@@ -24,4 +33,4 @@ for scenario in ['pin','manifest','extra','missing','modified','symlink']:
         except ValueError:
             continue
         raise AssertionError(scenario)
-print('Release verification passed, including six negative cases')
+print('Release verification passed, including six integrity and three version rejection cases')

@@ -3,7 +3,6 @@ from pathlib import Path
 from hashlib import sha256
 import argparse
 import json
-import re
 from package import FILES
 
 def verify(folder, pin):
