@@ -8,8 +8,21 @@ require_once __DIR__.'/Review.php';
 /** One immutable assessment for all views. No framework, configuration or execution calls. */
 final class Packet
 {
-    private const VERSION='0.5.0';
+    private const VERSION='0.6.0';
     public const CODES=['VMP','IQ','OQ','PQ','RTM','RISK','VSR','CHG','EVID'];
+
+    /** Group executed tests only, including the unmapped ones. Never count these as requirements. */
+    public static function testGroups(array $runs): array
+    {
+        $groups=[];
+        foreach ($runs as $run) {
+            if ($run['kind']!=='profile') continue;
+            foreach ($run['rows'] as $id=>$row) {
+                if (isset($row['test_group'])) $groups[$row['test_group']][$id]=$row;
+            }
+        }
+        return $groups;
+    }
 
     public static function build(array $library,array $runs=[],?array $baseline=null,string $scope='',
         string $category='All',?array $previousLibrary=null,int $revision=1): array

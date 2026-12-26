@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.5.0 · Requirements and validation documentation · DEV candidate**
+**v0.6.0 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -25,6 +25,20 @@ Larissa does not assign risk scores. The site selects risk classifications, reco
 | Documentary evidence | Which controlled record supports the conclusion? | For `profile/SVC-3`, review an authorized job history against the expected schedule. Record a sanitized reference, time window and conclusion. |
 
 Larissa executes the two automated methods. Deferred service entries indicate the method a site can use to close a gap independently. Their automated status remains **Not Verified**. Record manual and documentary outcomes separately in the requirements revision. Keep the evidence itself and formal review records in institutional storage.
+
+## Test consistent intended performance
+
+For work under [21 CFR 11.10(a)](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-A/part-11/subpart-B/section-11.10), use these checks as specific evidence about the named behavior. Each check runs with versioned inputs and compares the result to an independently specified expectation. Keep the generated run ID with the applicable validation or change record.
+
+| Check | What the result establishes |
+|---|---|
+| `profile/OQ-04`, `05`, `09`, `13`, `17`, `18` | The PHP evaluator applies six literal conditions from the Larissa Test v1 synthetic dictionary. The 18 cases cover a yes/no condition, checkbox membership, rounded line total, survey route choice, visit outcome and a three-way OR. Show and hide describe predicate decisions. QA-09-2 expects four units at 25.00 to yield 100.00 and show the high-value field. A strict greater-than comparison fails that case. |
+| `profile/OQ-EM1` through `EM3` | The installed [External Module Framework](https://github.com/vanderbilt-redcap/external-module-framework-docs/blob/main/methods/README.md) extracts the selected codes while ignoring a second field, validates integers and encodes nested display values. The integer test checks valid conversions on either side of two expected rejection exceptions. |
+| `profile/OQ-F01` through `F03` | Larissa processes a synthetic result through JSON and CSV, rejects an edited copy, protects a formula-like cell and checks the classification of release readings and baseline changes. |
+
+A group counts checks. Each branching check passes only if all its cases match. The Operational Qualification document shows each calculation or rule and decision. The summary and change report use the same source rows. The change report compares the primary profile only. Select both runs from the same test library to assess a regression. An error or unavailable method remains a separate finding.
+
+The site can associate the results with a local requirement as **Supporting only**. This preserves the distinction between evaluating a rule, exercising a framework function and accepting a configured research workflow. A result concerns only the named input and execution method.
 
 ## Keep three questions separate
 

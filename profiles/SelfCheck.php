@@ -15,10 +15,12 @@ const RELEASE_FILES = [
     'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/Dashboard.php',
     'lib/History.php','lib/Legacy.php','lib/Report.php','lib/Review.php','profiles.php',
     'profiles/Console.php','profiles/Library.php','profiles/Report.php','profiles/Runs.php',
-    'profiles/Store.php','profiles/SelfCheck.php'
+    'profiles/Store.php','profiles/SelfCheck.php',
+    'profiles/Branching.php','profiles/Framework.php','profiles/Functions.php'
 ];
 
-const LIBRARY_FILES = ['lib/Checks.php','lib/Evidence.php','lib/Facts.php','profiles/Library.php','profiles/Runs.php','profiles/SelfCheck.php'];
+const LIBRARY_FILES = ['lib/Checks.php','lib/Evidence.php','lib/Facts.php','profiles/Library.php','profiles/Runs.php','profiles/SelfCheck.php',
+    'profiles/Branching.php','profiles/Framework.php','profiles/Functions.php','profiles/Report.php','profiles/Store.php'];
 
 function localFile(string $name): ?string
 {

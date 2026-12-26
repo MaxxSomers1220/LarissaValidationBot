@@ -78,7 +78,7 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
     $packets = new Archive($host, $site, Archive::PACKET);
 
     if ($argv[1]==='capture') {
-        expect(in_array(LarissaExternalModule::VERSION, ['0.4.0','0.4.1'], true), 'Capture using a v0.4.0 or v0.4.1 package');
+        expect(in_array(LarissaExternalModule::VERSION, ['0.4.0','0.4.1','0.5.0'], true), 'Capture using a v0.4.0, v0.4.1 or v0.5.0 package');
         $plan = Library::plan(Library::initial($site), ['scope'=>'Synthetic qualification', 'change_reference'=>'CHG-01']);
         $libraries->append($plan, '');
         $library = $plan;
@@ -106,8 +106,8 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
     $packet = $packets->load($packets->recent()[0]['id']);
     $version = $packet['renderer_version'];
     expect(version_compare(LarissaExternalModule::VERSION, $version, '>'), 'Verify using a newer release');
-    $bound = $version==='0.4.1';
-    expect(isset($library['cycle'])===$bound && !array_key_exists('review', $packet),
+    $bound = version_compare($version,'0.4.1','>=');
+    expect(isset($library['cycle'])===$bound && array_key_exists('review', $packet)===version_compare($version,'0.5.0','>='),
         'Replay retroactively added context or review findings');
     expect($packet['library']===$library && $packet['summary']['verified']===2 && !$packet['summary']['incomplete'],
         'Saved assessment changed for v'.$version);

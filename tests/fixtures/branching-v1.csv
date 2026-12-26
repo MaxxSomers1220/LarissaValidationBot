@@ -1,0 +1,19 @@
+Case,Source plan,Source expectation,Target,Dictionary expression,Synthetic scenario,Condition input,Synthetic input value,Expected visibility
+QA-04-1,QA-04,Only No reveals hold_reason.,hold_reason,[case_ready] = '0',Yes,case_ready,1,Hide
+QA-04-2,QA-04,Only No reveals hold_reason.,hold_reason,[case_ready] = '0',No,case_ready,0,Show
+QA-05-1,QA-05,Only Other reveals other_path.,other_path,[test_paths(3)] = '1',None selected,test_paths(3),0,Hide
+QA-05-2,QA-05,Only Other reveals other_path.,other_path,[test_paths(3)] = '1',Other selected,test_paths(3),1,Show
+QA-05-3,QA-05,Only Other reveals other_path.,other_path,[test_paths(3)] = '1',"Survey only, Other cleared",test_paths(3),0,Hide
+QA-09-1,QA-09,99.96 hides review. 100 reveals it.,high_value,[total_cost] >= 100,4 units at 24.99,total_cost,99.96,Hide
+QA-09-2,QA-09,99.96 hides review. 100 reveals it.,high_value,[total_cost] >= 100,4 units at 25.00,total_cost,100.00,Show
+QA-09-3,QA-09,99.96 hides review. 100 reveals it.,high_value,[total_cost] >= 100,4 units at 25.01,total_cost,100.04,Show
+QA-13-1,QA-13,Only Extended shows detail and requires it for submission.,survey_detail,[survey_route] = '2',Short,survey_route,1,Hide
+QA-13-2,QA-13,Only Extended shows detail and requires it for submission.,survey_detail,[survey_route] = '2',Extended,survey_route,2,Show
+QA-17-1,QA-17,Two distinct instances persist. Only a failed visit requests issue details.,visit_issue,[visit_ok] = '0',Visit 1 success,visit_ok,1,Hide
+QA-17-2,QA-17,Two distinct instances persist. Only a failed visit requests issue details.,visit_issue,[visit_ok] = '0',Visit 2 failure,visit_ok,0,Show
+QA-18-1,QA-18,"Issue reference appears for Fail, Warning and Error only.",issue_ref,[test_outcome] = '2' or [test_outcome] = '3' or [test_outcome] = '6',Pass,test_outcome,1,Hide
+QA-18-2,QA-18,"Issue reference appears for Fail, Warning and Error only.",issue_ref,[test_outcome] = '2' or [test_outcome] = '3' or [test_outcome] = '6',Fail,test_outcome,2,Show
+QA-18-3,QA-18,"Issue reference appears for Fail, Warning and Error only.",issue_ref,[test_outcome] = '2' or [test_outcome] = '3' or [test_outcome] = '6',Warning,test_outcome,3,Show
+QA-18-4,QA-18,"Issue reference appears for Fail, Warning and Error only.",issue_ref,[test_outcome] = '2' or [test_outcome] = '3' or [test_outcome] = '6',Not Applicable,test_outcome,4,Hide
+QA-18-5,QA-18,"Issue reference appears for Fail, Warning and Error only.",issue_ref,[test_outcome] = '2' or [test_outcome] = '3' or [test_outcome] = '6',Not Verified,test_outcome,5,Hide
+QA-18-6,QA-18,"Issue reference appears for Fail, Warning and Error only.",issue_ref,[test_outcome] = '2' or [test_outcome] = '3' or [test_outcome] = '6',Error,test_outcome,6,Show

@@ -27,7 +27,7 @@ foreach (['requirements'=>'Validation Requirements','reports'=>'Validation Repor
 check($submit('plan',['site'=>'Unspecified','plan'=>['scope'=>'Test']])[0]===422,'no unlabelled save');
 $host->settings=['larissa-environment'=>'DEV','larissa-site-code'=>'Lab'];
 [$code,$html]=$submit('edit');
-check($code===200 && substr_count($html,'name="req[checks][]"')===51 && str_contains($html,'name="req[criteria]"'),'complete scoped catalogue');
+check($code===200 && substr_count($html,'name="req[checks][]"')===63 && str_contains($html,'name="req[criteria]"'),'complete scoped catalogue');
 [$code,$json]=$submit('json',['library_id'=>'example']);
 $demo=json_decode($json,true,24,JSON_THROW_ON_ERROR);
 check($code===200 && $demo['example'] && $demo['site']==='DEV / DemoLab' && $demo['summary']['not_run']===15 && !$demo['runs'],'read-only empty demonstration');
@@ -83,7 +83,7 @@ check($code===200 && !str_contains($json,'mock.operator') && !str_contains($json
 $data=json_decode($json,true,24,JSON_THROW_ON_ERROR);
 $row=$data['rows']['IQ-DB'];
 check($data['baseline']['id']===$before && $data['runs'][0]['id']===$after && count($data['runs'])===3 &&
-    count($data['runs'][2]['rows'])===10 && count($data['changes'])===32,'original profile comparison and self scope');
+    count($data['runs'][2]['rows'])===10 && count($data['changes'])===44,'original profile comparison and self scope');
 check(array_column($data['changes'],'comparison','scoped_id')['profile/ENV-03']==='Regression','retained regression');
 check($row['evidence'][0]['run_id']===$review && $row['evidence'][0]['requirement_key']==='LAR-REVIEW-DB-01' &&
     $row['evidence'][0]['status']==='Pass' && $row['evidence'][0]['instance_alias']==='Lab','dashboard evidence association');

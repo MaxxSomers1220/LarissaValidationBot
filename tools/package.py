@@ -16,7 +16,7 @@ FILES = (
     "validation/Library.php", "validation/LocalEvidence.php", "validation/Packet.php", "validation/Portal.php",
     "validation/Review.php", "validation/Printer.php", "validation/Workspace.php", "validation/examples.json",
     "validation/print.css", "validation/workspace.css",
-    "profiles/SelfCheck.php",
+    "profiles/SelfCheck.php", "profiles/Branching.php", "profiles/Framework.php", "profiles/Functions.php",
     "profiles.php", "profiles/Console.php", "profiles/Library.php",
     "profiles/Report.php", "profiles/Runs.php", "profiles/Store.php",
     "config.json", "LarissaExternalModule.php", "README.md", "docs/methodology.md",

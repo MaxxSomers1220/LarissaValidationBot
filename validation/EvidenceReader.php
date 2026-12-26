@@ -126,6 +126,12 @@ final class EvidenceReader
                 'comparison'=>$row['comparison']??'','previous'=>$row['previous']??'',
                 'previous_expected'=>$row['previous_expected']??''
             ];
+            // Freeze the procedure with its results. A later release can change the library.
+            if (str_starts_with($scoped,'profile/OQ-')) {
+                $run['rows'][$scoped]+=[
+                    'test_group'=>$row['category'], 'test_name'=>$row['name'], 'test_procedure'=>$row['method']
+                ];
+            }
         }
         return $run;
     }

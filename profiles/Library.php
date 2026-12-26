@@ -4,7 +4,11 @@ namespace RigbysCloud\LarissaExternalModule\Profiles;
 use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 require_once __DIR__.'/../lib/Evidence.php';
 
-const VERSION = '0.5.0';
+require_once __DIR__.'/Branching.php';
+require_once __DIR__.'/Framework.php';
+require_once __DIR__.'/Functions.php';
+
+const VERSION = '0.6.0';
 
 function environment(\RigbysCloud\LarissaExternalModule\LarissaExternalModule $module): array
 {
@@ -76,7 +80,7 @@ function library(array $env=[]): array
     foreach (['API availability'=>'Requires an endpoint probe','File repository'=>'No project files accessed','Background jobs'=>'No reliable scheduler signal mapped','Email configuration'=>'No safe provider indicator mapped'] as $name=>$reason) {
         $checks['SVC-'.(++$number)]=[null,$name,$service,'Verify '.$name,'Deferred','Service available',$reason,null];
     }
-    return $checks;
+    return $checks + Branching::definitions() + Framework::definitions() + QualificationFunctions::definitions();
 }
 
 function execute(array $env,string $id,bool $mock): array
@@ -97,7 +101,7 @@ function execute(array $env,string $id,bool $mock): array
         try {
             [$status,$actual]=($evaluate ? $evaluate($env[$input]??null) : null) ?? ['Not Verified','No supported observation'];
         } catch (\Throwable) {
-            [$status,$actual]=['Error','Observation failed'];
+            [$status,$actual]=['Error',str_starts_with($key,'OQ-')?'Test execution failed':'Observation failed'];
         }
         $duration_ms=round((hrtime(true)-$start)/1e6,4);
         $description=$objective.' using '.$method;

@@ -71,7 +71,7 @@ $release = defined('REDCAP_VERSION') ? REDCAP_VERSION : null;
 $firstKeys = null;
 foreach ([['', 'Observed'], [$release ?? '17.3.5', 'Pass'], ['99.0.1', 'Warning']] as [$target, $label]) {
     $keys = [];
-    foreach (['review'=>9, 'profile'=>32, 'self'=>10] as $kind=>$count) {
+    foreach (['review'=>9, 'profile'=>44, 'self'=>10] as $kind=>$count) {
         $host = new LarissaExternalModule();
         $host->settings = ['larissa-environment'=>'DEV', 'larissa-site-code'=>'Lab_1', 'larissa-target-release'=>$target];
         if ($kind === 'review') {
@@ -108,5 +108,5 @@ foreach ([['', 'Observed'], [$release ?? '17.3.5', 'Pass'], ['99.0.1', 'Warning'
         $keys += $map;
     }
     $firstKeys ??= $keys;
-    check(count(array_unique($keys)) === 51 && $keys === $firstKeys, 'unique stable keys across scopes and policies');
+    check(count(array_unique($keys)) === 63 && $keys === $firstKeys, 'unique stable keys across scopes and policies');
 }

@@ -50,6 +50,7 @@ if __name__ == '__main__':
     parser.add_argument('--stress', type=Path)
     parser.add_argument('--change', type=Path)
     parser.add_argument('--rehearsal', type=Path, help='Output directory from tools/rehearsal.php')
+    parser.add_argument('--qualification', type=Path, help='Output directory from LARISSA_OQ_PREVIEW')
     args = parser.parse_args()
     full = check(args.directory / 'packet.html', 13)
     assert 'Validation evidence remains incomplete' in full
@@ -64,6 +65,18 @@ if __name__ == '__main__':
             for marker in ('DEMO-CHG-042', '17.3.33', '17.3.34', 'MAN-OQ-02', 'DOC-IQ-01',
                            'Unresolved requirements', 'Review and disposition'):
                 assert marker in single, ("Missing change detail", marker)
+    if args.qualification:
+        for name in ('OQ', 'CHG', 'VSR', 'ALL'):
+            text = " ".join(check(args.qualification / f'{name}.html').split())
+            for marker in ('Logic and functional tests', 'REDCap framework functions', 'profile/OQ-EM1',
+                           'profile/OQ-09', 'profile/OQ-F01', 'Fictional offline example'):
+                assert marker in text, (name, 'Missing qualification evidence', marker)
+            if name in ('OQ', 'ALL'):
+                for marker in ('QA-09-2 100.00 show', 'QA-18-6 show', 'getSelectedCheckboxes', 'requireInteger'):
+                    assert marker in text, (name, 'Missing test procedure or result', marker)
+            if name in ('CHG', 'ALL'):
+                for marker in ('DEMO-06', 'Regression', 'Selected codes 1+3'):
+                    assert marker in text, (name, 'Missing functional regression', marker)
     if args.rehearsal:
         for name, pages in [('packet', 16), ('VSR', 3), ('CHG', 4)]:
             text = check(args.rehearsal / f'{name}.html', pages)

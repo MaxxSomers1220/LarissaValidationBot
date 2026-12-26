@@ -154,5 +154,6 @@ tr:nth-child(even) td { background: var(--wash) }
     .compact { font-size: 8pt; line-height: 1.24 }
     .compact td, .compact th { padding: 3pt 5pt }
     thead { display: table-header-group }
+    .test-group { break-inside: avoid }
     .trace td { padding: 2pt 5pt; line-height: 1.18 }
 }

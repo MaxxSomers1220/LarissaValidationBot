@@ -86,6 +86,9 @@ final class Export
             $columns=array_merge($columns,['review_item','prior_deviation','prior_exception','prior_remediation',
                 'prior_retest','prior_date','prior_tester','prior_owner','prior_procedures','prior_references']);
         }
+        if (Packet::testGroups($p['runs']) || Packet::testGroups($p['baseline'] ? [$p['baseline']] : [])) {
+            $columns=array_merge($columns,['test_group','test_name','test_procedure']);
+        }
         $csv=self::line(array_merge(array_keys($context),$columns));
         $emit=static function (string $type,array $row) use (&$csv,$context,$columns):void {
             $row['row_type']=$type;

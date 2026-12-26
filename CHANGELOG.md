@@ -1,5 +1,11 @@
 # Release history
 
+## 0.6.0 · Automated logic and functional testing · DEV candidate
+
+- Added a focused profile with 18 synthetic cases across six visibility rules, three calls to framework helper APIs with controlled inputs, and three tests of Larissa evidence functions. Individual tests, operational qualification, full verification and upgrade comparisons share the same execution path.
+- Added procedure-level evidence to Operational Qualification and grouped results to the validation summary and change report. Evidence follows the selected run automatically and is separate from the institutional requirements count.
+- Retained the existing native logs, access rules and cooldown. The profile fingerprint changed. Capture a fresh baseline before a REDCap upgrade. Older snapshots remain exportable.
+
 ## 0.5.0 · Review priorities and earlier findings · DEV candidate
 
 - The full packet, standalone change report and Control Center flag omitted requirements, unresolved high-risk work, missing owners, incomplete controls and technical concerns. These prompts leave requirement verification counts unchanged.

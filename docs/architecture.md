@@ -1,4 +1,4 @@
-# Architecture · v0.5.0
+# Architecture · v0.6.0
 
 Larissa runs in a single REDCap installation. The entry class checks authentication, system context, module enablement and super-user status before dispatch. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
 
@@ -7,6 +7,12 @@ Larissa runs in a single REDCap installation. The entry class checks authenticat
 - The dashboard uses `Checks`, `History` and `Review` for the nine-check cycle. `Report` derives evidence fields from the stored run. Historical review reminders can reflect the current export context.
 - Verification profiles use `Console`, `Runs`, `Library`, `SelfCheck`, `Store` and `Report` in the profiles directory. Module self-verification has its own checks and shares the protected POST, cooldown, history and export path. The log adapter confirms each saved digest by reading the snapshot back. Earlier compatible profile snapshots retain their original export format.
 - `lib/Evidence.php` defines native document metadata, mapping keys, methods and display status. A dashboard ID such as `review/ENV-03` identifies a different check from `profile/ENV-03`. The `self/` prefix identifies module checks. The shared fact identifies overlapping readings across sources.
+
+## Automated checks
+
+The profile library registers fixed definitions from `Branching.php`, `Framework.php` and `Functions.php`. Only the authorized profile POST runs their evaluators. The `logic` scope selects the twelve `OQ-` IDs. The operational and full scopes include them automatically. The framework receives in-memory arrays and scalars through the existing host object. Branching rules and expectations live in separate constants. The evaluator accepts only the fixed numeric comparisons and OR combinations in the fixture. Inputs never come from a request, file upload or project.
+
+The existing profile result carries the procedure, case IDs, expected and actual results, duration and check revision. The packet reader freezes each automated test's name, group and procedure. The report views group those retained rows independently of requirement mappings. Printing and reopening a packet require no evaluator calls. The profile fingerprint includes the registered definitions and check revisions.
 
 ## Validation workspace
 

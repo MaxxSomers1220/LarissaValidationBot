@@ -107,7 +107,7 @@ final class Library
             if (strlen($value)>1024) throw new InputError('The reference list is too long.');
             $value = trim($value)==='' ? [] : explode(',', $value);
         }
-        if (!is_array($value) || array_values($value)!==$value || count($value)>($checks ? 51 : 16)) {
+        if (!is_array($value) || array_values($value)!==$value || count($value)>($checks ? 63 : 16)) {
             throw new InputError('Use a bounded list of scoped checks or up to 16 local reference IDs.');
         }
         $pattern = $checks
@@ -173,6 +173,13 @@ final class Library
         if ($r['mode']==='Exact technical criterion' &&
             ($r['category']!=='IQ' || $r['method']!=='Automated verification' || !$r['checks'])) {
             throw new InputError('An exact technical criterion requires an IQ requirement with automated verification and at least one mapped check.');
+        }
+        if ($r['mode']==='Exact technical criterion') {
+            foreach ($r['checks'] as $check) {
+                if (str_starts_with($check,'profile/OQ-')) {
+                    throw new InputError('Choose Supporting only for logic and functional tests. Each test reports its own result in Operational Qualification.');
+                }
+            }
         }
         if ($r['manual_status']==='Not Run') {
             if ($r['manual_date']!=='' || $r['manual_actual']!=='') {

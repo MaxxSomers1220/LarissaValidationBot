@@ -6,7 +6,8 @@ require_once __DIR__.'/Report.php';
 
 use RigbysCloud\LarissaExternalModule\{Evidence, Facts};
 
-const PROFILES=['quick'=>'Quick health','all'=>'Full verification','before'=>'Pre-upgrade','after'=>'Post-upgrade','security'=>'Security review','install'=>'Installation qualification','operational'=>'Operational qualification'];
+const PROFILES=['quick'=>'Quick health','all'=>'Full verification','before'=>'Pre-upgrade','after'=>'Post-upgrade','security'=>'Security review','install'=>'Installation qualification','operational'=>'Operational qualification',
+    'logic'=>'Logic and functional tests'];
 
 function scope(string $profile): array
 {
@@ -17,7 +18,8 @@ function scope(string $profile): array
         'quick'=>in_array($id,['ENV-01','ENV-03','ENV-05','CFG-03']),
         'security'=>$test[2]==='Security'||$id==='ENV-05',
         'install'=>in_array($test[2],['Runtime','Environment'])||$id==='CFG-03',
-        'operational'=>$test[2]==='Services'||in_array($id,['ENV-03','ENV-04','ENV-05']),
+        'logic'=>str_starts_with($id,'OQ-'),
+        'operational'=>str_starts_with($id,'OQ-')||$test[2]==='Services'||in_array($id,['ENV-03','ENV-04','ENV-05']),
         default=>true
     },ARRAY_FILTER_USE_BOTH));
 }
@@ -77,7 +79,7 @@ function digest(array $run): string
 
 // Bump the affected revision when evaluator behavior changes without a metadata change.
 const CHECK_REVISIONS = ['ENV-01'=>2, 'ENV-02'=>3, 'ENV-03'=>2, 'ENV-05'=>2, 'CFG-01'=>2, 'CFG-02'=>2, 'SEC-01'=>2, 'SEC-02'=>2, 'SEC-03'=>2,
-    'LAR-003'=>3,'LAR-004'=>3,'LAR-006'=>3];
+    'LAR-003'=>4,'LAR-004'=>4,'LAR-006'=>4];
 
 function revision(string $id): int
 {

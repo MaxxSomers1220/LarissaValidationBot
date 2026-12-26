@@ -1,6 +1,6 @@
 # REDCap Validation and Verification
 
-**Rigby’s Cloud · v0.5.0 · Validation documentation and traceability**
+**Rigby’s Cloud · v0.6.0 · Automated logic and functional testing**
 
 Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**ifecycle **A**ssurance for **R**EDCap **I**ntegrity, **S**ecurity and **S**ystem **A**ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… **L**et’s **A**ctually **R**eview **I**t before **S**omething **S**erious **A**rises. 😉
 
@@ -12,7 +12,21 @@ Larissa is a system-level REDCap External Module. It checks its own installation
 
 The [validation methodology](docs/methodology.md) explains how to choose tests by risk and distinguish **Automated observation**, **Automated verification**, **Manual verification** and **Documentary evidence**. Larissa runs the automated checks. The local team performs manual tests and documentary reviews. Authorized administrators can record their procedure, sanitized outcome and reference IDs. For example, identifying an authentication method leaves sign-in and sign-out behavior for a designated tester to verify.
 
-## What changed in v0.5.0
+## Run the automated tests in v0.6.0
+
+1. Set the environment and a non-sensitive instance alias in module settings. In **Verification profiles and baselines**, choose **Logic and functional tests** and select **Run profile**. The twelve checks use fixed synthetic inputs. No project setup or case entry is needed.
+2. In **Validation Reports**, select the retained profile and apply the selection. Open **Operational Qualification** for expected and actual outcomes, or **Full validation packet** for the complete record. The tests appear automatically, even with no local requirement mappings.
+3. For change control, capture **Pre-upgrade** on this build before changing REDCap. Use the same Larissa build for **Post-upgrade**, select the baseline and run the profile. Choose the post-upgrade run as the primary profile in Validation Reports and open **Change control report**. The report uses its original baseline.
+
+| Test group | Evidence produced |
+|---|---|
+| Branching logic | Larissa evaluates 18 synthetic inputs against six fixed dictionary rules in PHP. Each case has its own expected decision, including the total exactly at 100.00. |
+| REDCap framework functions | The installed External Module Framework processes synthetic checkbox selections, valid and invalid integer inputs and nested HTML display values. |
+| Evidence functions | Larissa exercises its own export and integrity checks, release status logic and upgrade comparisons. |
+
+**Operational qualification**, **Full verification** and both upgrade profiles include all twelve checks. Each result covers its named rule or function. Workflow acceptance and requirements coverage remain separate. See the [methodology](docs/methodology.md) for interpretation.
+
+## Reviewing earlier findings
 
 Open **Validation Reports** and apply the current evidence, baseline and an earlier requirements revision. **Review priorities** identifies unresolved high-risk requirements, missing owners, incomplete documentation, findings outside the technical comparison and requirements omitted by the qualification filter. A passing subset can still need follow-up. Review questions never change the verification count.
 
@@ -46,7 +60,7 @@ Read the [data model, assessment rules, retention and migration guide](docs/vali
 The display name changed in v0.3.6. Keep the existing `larissa` prefix so REDCap can find the same system settings and retained verification logs. The new package has its own manifest digest. This version extends the two native log event types introduced in v0.4.0. No database migration is required. Older versions may be unable to read the new revisions.
 
 1. Confirm the destination is DEV, isolated from production. Export evidence before switching versions and keep the previous folder for rollback. For a new installation confirm the prefix larissa is available.
-2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.5.0/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
+2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.6.0/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
 3. In **Control Center → External Modules → Manage** run Module Security Scanning and review findings before activation. Enable **REDCap Validation and Verification** at system level only. Leave project and all-project enablement off. The author email is a pilot placeholder.
 4. Open **REDCap Validation and Verification** as a system administrator. No external service, project, credential, agent, scheduled task, shell access or PHP worker change is required. Administrator actions write only Larissa settings and evidence. The hosting framework may record normal access logs.
 
@@ -73,9 +87,9 @@ For integrity checks LAR-004 and LAR-006, compare the receipt against an indepen
 
 ## Profiles and upgrade comparisons
 
-1. Open **Verification profiles and baselines**. Full verification, Pre-upgrade and Post-upgrade each cover 32 definitions. Four deferred services remain Not Verified. The other four profiles cover smaller subsets. Qualification labels describe scope only.
+1. Open **Verification profiles and baselines**. Full verification, Pre-upgrade and Post-upgrade each cover 44 definitions. Four deferred services remain Not Verified. The other five profiles cover smaller subsets. Qualification labels describe scope only.
 2. Run Pre-upgrade and export the run. Keep its 24-character ID. After the ten-second cooldown select Post-upgrade with that full baseline. First compare without changing the host. A changed policy is shown separately from a regression. Previous expectations are preserved.
-3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.5.0. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
+3. The profile archive lists the latest 25 runs, including self-checks. Use **Find run** to retrieve a retained profile by ID. Comparisons require matching site labels, library fingerprint and revisions. Record a fresh baseline for v0.6.0. Expired logs cannot be recovered by ID. Earlier standalone file or session histories are not imported.
 4. Export JSON, CSV and printable HTML. Retain the evidence before local logs expire or you switch versions.
 5. The separate nine-check dashboard controls review reminders. Profile runs do not complete a dashboard review. If recent evidence fails validation, new runs in the affected view pause. Intact entries can still be exported while available. Preserve the native logs and escalate for review. Never edit historical evidence to bypass a check.
 

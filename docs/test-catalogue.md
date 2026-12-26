@@ -1,4 +1,4 @@
-# Test catalogue · 0.5.0
+# Test catalogue · 0.6.0
 
 IDs are scoped to each table. Some observations overlap. Each mapping key identifies one local check for future requirements mapping. It does not establish coverage or approval.
 
@@ -13,7 +13,7 @@ Optional PHP extensions and API or survey flags are observations until the site 
 | review/ENV-01 | REDCap release | Automated observation or Automated verification | Read the REDCAP_VERSION constant. | Detect release or compare with configured target | A version match does not establish patch status or approval. | LAR-REVIEW-ENV-01 |
 | review/ENV-02 | PHP runtime | Automated verification | Compare PHP_VERSION_ID with the module minimum. | PHP 8.0 or later | This is only the module minimum. Check the REDCap and vendor support policies separately. | LAR-REVIEW-ENV-02 |
 | review/ENV-03 | Time zone | Automated verification | Resolve the active PHP time zone and read the current UTC offset. | A resolvable time zone and offset | Confirm the zone against local policy. This does not test clock synchronization. | LAR-REVIEW-ENV-03 |
-| review/EM-01 | Module identity | Automated verification | Read the directory name through the External Module Framework. | larissa_v0.5.0 | Identifies the running folder only. It does not verify file integrity. | LAR-REVIEW-EM-01 |
+| review/EM-01 | Module identity | Automated verification | Read the directory name through the External Module Framework. | larissa_v0.6.0 | Identifies the running folder only. It does not verify file integrity. | LAR-REVIEW-EM-01 |
 | review/DB-01 | Database connectivity | Automated verification | Run SELECT 1 AS probe through the framework. | One row with the value 1 | No database tables are read. Replication, writes and failover are outside this check. | LAR-REVIEW-DB-01 |
 | review/WEB-01 | HTTPS signal | Automated verification | Inspect only the HTTPS server flag. | HTTPS reported by PHP | A load balancer may terminate TLS upstream. Confirm browser TLS and the trusted proxy configuration separately. | LAR-REVIEW-WEB-01 |
 | review/WEB-02 | Secure cookie setting | Automated verification | Read session.cookie_secure for this request. | Enabled | REDCap or an upstream service may override the cookie. Inspect the delivered cookie separately. | LAR-REVIEW-WEB-02 |
@@ -56,6 +56,18 @@ Optional PHP extensions and API or survey flags are observations until the site 
 | profile/SVC-2 | File repository | Manual verification | Deferred | Service available | No project files accessed | LAR-PROFILE-SVC-2 |
 | profile/SVC-3 | Background jobs | Documentary evidence | Deferred | Service available | No reliable scheduler signal mapped | LAR-PROFILE-SVC-3 |
 | profile/SVC-4 | Email configuration | Manual verification | Deferred | Service available | No safe provider indicator mapped | LAR-PROFILE-SVC-4 |
+| profile/OQ-04 | Synthetic · Hold reason | Automated verification | Larissa · [case_ready] = '0' | QA-04-1 Yes → hide, QA-04-2 No → show | Synthetic dictionary v1 predicates evaluated in PHP | LAR-PROFILE-OQ-04 |
+| profile/OQ-05 | Synthetic · Other checkbox | Automated verification | Larissa · [test_paths(3)] = '1' | QA-05-1 None → hide, QA-05-2 Other → show, QA-05-3 Survey only → hide | Synthetic dictionary v1 predicates evaluated in PHP | LAR-PROFILE-OQ-05 |
+| profile/OQ-09 | Synthetic · Calculated threshold | Automated verification | Larissa · round([unit_count]*[unit_cost],2) then [total_cost] >= 100 | QA-09-1 4 x 24.99 → 99.96 hide, QA-09-2 4 x 25.00 → 100.00 show, QA-09-3 4 x 25.01 → 100.04 show | Synthetic dictionary v1 predicates evaluated in PHP | LAR-PROFILE-OQ-09 |
+| profile/OQ-13 | Synthetic · Survey route | Automated verification | Larissa · [survey_route] = '2' | QA-13-1 Short → hide, QA-13-2 Extended → show | Synthetic dictionary v1 predicates evaluated in PHP | LAR-PROFILE-OQ-13 |
+| profile/OQ-17 | Synthetic · Visit outcome | Automated verification | Larissa · [visit_ok] = '0' | QA-17-1 Success → hide, QA-17-2 Failure → show | Synthetic dictionary v1 predicates evaluated in PHP | LAR-PROFILE-OQ-17 |
+| profile/OQ-18 | Synthetic · Issue reference | Automated verification | Larissa · [test_outcome] = '2' or [test_outcome] = '3' or [test_outcome] = '6' | QA-18-1 Pass → hide, QA-18-2 Fail → show, QA-18-3 Warning → show, QA-18-4 Not Applicable → hide, QA-18-5 Not Verified → hide, QA-18-6 Error → show | Synthetic dictionary v1 predicates evaluated in PHP | LAR-PROFILE-OQ-18 |
+| profile/OQ-EM1 | Checkbox selection | Automated verification | getSelectedCheckboxes on test_paths with codes 1+3, 1 only and none | Selected codes 1+3, then 1, then none. Ignore the second field. | Framework extraction from synthetic JSON-array rows | LAR-PROFILE-OQ-EM1 |
+| profile/OQ-EM2 | Integer validation | Automated verification | requireInteger on 7, "42", "4.2", "42x" and 0 | Return integers 7 and 42, reject both invalid strings by exception, then return integer 0. | Framework input validation on five fixed values | LAR-PROFILE-OQ-EM2 |
+| profile/OQ-EM3 | Display encoding | Automated verification | escape on nested synthetic labels containing ampersand, angle brackets and quotes | Both labels HTML-encoded. Preserve nested integer 3 and Boolean true. | Framework HTML encoding of a synthetic array | LAR-PROFILE-OQ-EM3 |
+| profile/OQ-F01 | Larissa export fidelity | Automated verification | Read back JSON, edit a copy and parse CSV with quotes, a comma and a formula prefix | JSON preserved, Edit rejected, CSV preserved, Formula guarded | One synthetic profile in memory | LAR-PROFILE-OQ-F01 |
+| profile/OQ-F02 | Larissa release status | Automated verification | Classify an untargeted release, a match, a mismatch and a missing release | Observed, Pass, Warning, Not Verified | Synthetic release values and targets | LAR-PROFILE-OQ-F02 |
+| profile/OQ-F03 | Larissa change classification | Automated verification | Compare a failure, a failure under new criteria, recovery and loss of evidence | Regression, Policy changed, Improvement, Unavailable | Paired synthetic profile results | LAR-PROFILE-OQ-F03 |
 
 ## Self-verification
 

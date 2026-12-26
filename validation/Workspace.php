@@ -256,6 +256,17 @@ final class Workspace
         }
         $out .= '</dl><p class="lv-muted">Deferred and untested requirements count toward unresolved coverage. '
             .'Repeated technical observations count once per fact.</p>';
+        $groups=Packet::testGroups($this->packet['runs']);
+        if ($groups) {
+            $out.='<h4>Logic and functional tests</h4><p>Operational Qualification includes these results from the selected profile.</p>';
+            foreach ($groups as $name=>$tests) {
+                $counts=[];
+                foreach (array_count_values(array_column($tests,'display_status')) as $label=>$count) {
+                    $counts[]=$count.' '.$label;
+                }
+                $out.='<p><b>'.self::h($name).'</b> · '.self::h(implode(' · ',$counts)).'</p>';
+            }
+        }
         if ($s['incomplete']) $out .= '<p class="lv-caution"><b>Validation evidence incomplete.</b> Review gaps and retain follow-up evidence under local procedures.</p>';
         $historical = array_filter($this->packet['rows'], static fn(array $row) => ($row['local']['state'] ?? '') === 'Historical');
         if ($historical) {
@@ -296,7 +307,7 @@ final class Workspace
         $out = '<p>Expand a source to map checks. Each entry shows the check ID, name and current expected result. '
             .'For an exact technical criterion, use IQ and Automated verification. The expected result must match every '
             .'mapped verification at execution. An exact criterion can only pass after you mark the mapping Reviewed. '
-            .'A configuration observation cannot verify a workflow.</p>';
+            .'Use Supporting only for profile/OQ- checks. See Operational Qualification for the results of each test.</p>';
         foreach (self::KINDS as $kind=>$title) {
             $list = '';
             $count = 0;

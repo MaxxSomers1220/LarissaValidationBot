@@ -292,15 +292,67 @@ final class Printer
         return ($row['local']['state'] ?? '') === 'Historical' ? 'Historical result · '.$row['actual'] : $row['actual'];
     }
 
+    /** Read the frozen procedures even if the site's library has no local OQ mappings. */
+    private function functionalTests(string $view): string
+    {
+        $p=$this->packet;
+        $groups=Packet::testGroups($p['runs']);
+        if (!$groups) return '';
+        $first=reset($groups);
+        $source=reset($first)['document_id'];
+        $html='<h2>Logic and functional tests</h2><p class="note"><b>Source</b> '.self::e($source)
+            .'<br>Each check exercises the named function or rule with fixed synthetic inputs. Institutional requirements are counted separately.</p>';
+        $summary=[];
+        $baseline=$view==='CHG' && $p['baseline'] && ($p['runs'][0]['kind']??'')==='profile'
+            ? Packet::testGroups([$p['baseline']]) : [];
+        foreach ($groups as $name=>$tests) {
+            if ($view!=='OQ') {
+                $row=[self::e($name),self::e(implode(', ',array_keys($tests)))];
+                if ($baseline) {
+                    $prior=array_intersect_key($baseline[$name]??[], $tests);
+                    $row[]=self::counts($prior,'display_status');
+                }
+                $row[]=self::counts($tests,'display_status');
+                $summary[]=$row;
+                continue;
+            }
+            $rows=[];
+            foreach ($tests as $id=>$test) {
+                $expected=self::e($test['expected']);
+                $actual=self::e($test['actual']);
+                if ($name==='Branching logic') {
+                    $expected=str_replace(', QA-', '<br>QA-', $expected);
+                    $actual=str_replace([', QA-', ' · QA-'], '<br>QA-', $actual);
+                }
+                $rows[]=[
+                    '<b>'.self::e($test['test_name']).'</b><br>'.self::e($id).' · r'.self::e($test['check_revision'])
+                        .'<br>'.self::e($test['test_procedure']),
+                    $expected,
+                    self::status($test['display_status']).'<br>'.$actual,
+                ];
+            }
+            $html.='<section class="test-group"><h3>'.self::e($name).'</h3>'
+                .($name==='Branching logic'?'<p class="note">Larissa evaluates the synthetic dictionary rules in PHP. Show and hide are the calculated visibility decisions.</p>':'')
+                .self::table(['Test and method'=>34,'Expected'=>34,'Result'=>32],$rows,'compact trace').'</section>';
+        }
+        if (!$summary) return $html;
+        $columns=$baseline ? ['Test group'=>23,'Current checks'=>37,'Baseline¹'=>20,'Current'=>20]
+            : ['Test group'=>27,'Check IDs'=>49,'Current'=>24];
+        return $html.self::table($columns,$summary,'compact trace')
+            .($baseline?'<p class="note">¹ Baseline counts include matching check IDs. See the technical comparison for changes in scope, library or expectations.</p>':'');
+    }
+
     private function qualification(string $code): string
     {
         $area = $this->category($code);
+        $tests = $code==='OQ' ? $this->functionalTests('OQ') : '';
         $html = match ($code) {
             'IQ'=>'',
-            'OQ'=>'<aside><b>Operational evidence required.</b> Configuration observations cannot establish authentication, roles, audit, signature, survey, API or service behavior. Review the local execution record.</aside>',
+            'OQ'=>$tests ?: '<aside><b>Operational evidence required.</b> Configuration observations cannot establish authentication, roles, audit, signature, survey, API or service behavior. Review the local execution record.</aside>',
             'PQ'=>'<aside><b>Local workflow evidence required.</b> The workflow owner defines the representative scenario and acceptance criteria. Larissa executes no project procedures and accesses no research records.</aside>'
                 .'<h2>Intended use</h2><p>'.self::input($this->plan['intended_use']).'</p>',
         };
+        if (!$area && $tests) return $html.$this->review();
         if (!$area) return $html.'<p>No '.$code.' requirements in this scope. Qualification cannot be established.</p>'.$this->review();
         if ($code !== 'IQ') $html .= '<h2>Procedures and acceptance criteria</h2>';
         $html .= '<p>'.self::counts($area).'</p>';
@@ -607,7 +659,7 @@ final class Printer
         }
         $html .= '<p class="note">'.(int)$s['facts'].(isset($this->packet['review']) && $s['facts']===1 ? ' distinct technical fact' : ' distinct technical facts')
             .' linked. Repeated observations do not increase coverage.</p>'
-            .$this->technicalFindings(false);
+            .$this->functionalTests('VSR').$this->technicalFindings(false);
         $qualifications = [];
         foreach (['IQ','OQ','PQ','Other'] as $category) {
             $area = $this->category($category);
@@ -704,6 +756,7 @@ final class Printer
             ['Scope', self::input($this->plan['change_scope'])],
         ], 'compact');
         if (isset($p['findings'])) $html .= $this->changeControls();
+        $html .= $this->functionalTests('CHG');
         $rows = [];
         $unchanged = [];
         foreach ($p['changes'] as $change) {

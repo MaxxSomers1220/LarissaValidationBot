@@ -101,6 +101,7 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 #lar nav{gap:10px}#lar select{max-width:100%}#lar [data-s=Regression]{background:#fee1dc;color:#912b27}
 #lar .metric{flex:1;border-left:3px solid #149184;padding-left:12px}
 #lar summary{line-height:1.9}#lar label{max-width:100%}#lar input{max-width:100%;box-sizing:border-box;padding:8px;border:1px solid #bcceda;border-radius:6px}#lar{overflow-wrap:anywhere}
+#lar article>span:first-of-type:not([data-s]){max-width:min(100%,32em);border-radius:6px}
 #lar button[value=start]{background:#08786f;color:white}
 </style>
 <form id="lar" method="post" action="<?=escape($actionUrl)?>">
@@ -127,6 +128,7 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 </details>
 <nav><button name="action" value="self" <?=$paused?'disabled':''?>>Verify module</button>10 local checks · independent of the selected baseline</nav>
 <h2>Run verification</h2>
+<p><b>Logic and functional tests</b> · 18 cases across six synthetic branching rules, three REDCap framework checks and three Larissa evidence checks. Operational qualification, full verification and both upgrade profiles include these tests.</p>
 <p>Post-upgrade requires a full baseline with matching library and site labels. Earlier evidence with different labels or library definitions remains available for export.</p>
 <nav>
 <?php if ($mock): ?><label>Scenario<br><select name="scenario"><?php foreach (SCENARIOS as $s): ?><option <?=$s===$env['scenario']?'selected':''?>><?=$s?></option><?php endforeach ?></select></label><?php endif ?>

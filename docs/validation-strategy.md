@@ -1,6 +1,6 @@
-# DEV validation strategy · v0.5.0
+# DEV validation strategy · v0.6.0
 
-Use the [methodology](methodology.md) to plan the review. Save a working copy of the [DEV checklist](DEV-checklist.csv) in controlled local storage. **All 34 live activities for this build start as Not Verified.** Record observed outcomes and evidence references only after performing each activity. An offline test result cannot establish compatibility with the institution’s host.
+Use the [methodology](methodology.md) to plan the review. Save a working copy of the [DEV checklist](DEV-checklist.csv) in controlled local storage. **All 37 live activities for this build start as Not Verified.** Record observed outcomes and evidence references only after performing each activity. An offline test result cannot establish compatibility with the institution’s host.
 
 ## Rehearse offline
 
@@ -29,6 +29,7 @@ Record the intended use, affected workflows, local change reference, versions, t
 | DEV-27 and DEV-28 | Rehearse a change with two controlled local procedures. Compare the original and revised scope. Check both uncredited historical results, reject an incomplete reuse decision and confirm a documented reuse and a separate retest. |
 | DEV-29 and DEV-30 | Compare the direct previews with structured exports. Include a controlled local discrepancy and a secondary technical finding where available. Inspect scope filters, missing baselines, action ownership and all references. |
 | DEV-31 | With a second authorized reviewer, retrieve earlier packets and controlled originals. Check the original results and IDs against saved copies. Create a separate assessment under the new rules. |
+| DEV-35 through DEV-37 | Run the logic and functional profile. Inspect fixed inputs and results, then compare two runs and reconcile the printed evidence with JSON and CSV. |
 
 ## Rehearse an inspection
 
@@ -38,7 +39,7 @@ Use the [offline upgrade exercise](inspection-rehearsal.md) to practice the revi
 
 Complete DEV-12 and DEV-26 together under the local DEV change procedure. Export the native reports, packet, library revision reference and any independent records first. Preserve the log history. On each node use the retained prior module version under the same `larissa` prefix and restore its corresponding trusted manifest reference. Recheck the earlier version’s own report exports. Versions predating the validation workspace cannot display the new packet events. v0.4.0 cannot interpret extended requirements revisions. Keep validation editing paused on older versions.
 
-Return all nodes to v0.5.0, verify the package and corresponding digest, restore the original labels and confirm the intended settings. Retrieve the previous run, library and saved packet by ID. Compare them with the controlled pre-switch copies before collecting a fresh baseline. Leave an unavailable rollback test **Not Verified** and document why. Do not edit historical log entries to make a comparison succeed.
+Return all nodes to v0.6.0, verify the package and corresponding digest, restore the original labels and confirm the intended settings. Retrieve the previous run, library and saved packet by ID. Compare them with the controlled pre-switch copies before collecting a fresh baseline. Leave an unavailable rollback test **Not Verified** and document why. Do not edit historical log entries to make a comparison succeed.
 
 ## Resolve gaps locally
 
