@@ -1,6 +1,6 @@
 <?php
 // Run outside the web root. Pipe synthetic log rows between two isolated PHP processes.
-// php tests/upgrade.php capture /path/to/larissa_v0.3.5 | php tests/upgrade.php verify dist/larissa_v0.4.1
+// php tests/upgrade.php capture /path/to/larissa_v0.3.5 | php tests/upgrade.php verify dist/larissa_v0.5.0
 declare(strict_types=1);
 namespace ExternalModules {
     if (PHP_SAPI !== 'cli') exit;
@@ -49,9 +49,9 @@ namespace RigbysCloud\LarissaExternalModule {
     $context = Review::context($host);
     $history = new History($host);
     $profiles = new Profiles\LogRepository($host);
-    $libraries = ['0.3.4'=>'1.2.0', '0.3.5'=>'1.2.1', '0.3.6'=>'1.2.1', '0.4.0'=>'1.2.1'];
+    $libraries = ['0.3.4'=>'1.2.0', '0.3.5'=>'1.2.1', '0.3.6'=>'1.2.1', '0.4.0'=>'1.2.1', '0.4.1'=>'1.2.1'];
     if ($capture) {
-        expect(isset($libraries[LarissaExternalModule::VERSION]), 'Capture using an original 0.3.4, 0.3.5, 0.3.6 or 0.4.0 package');
+        expect(isset($libraries[LarissaExternalModule::VERSION]), 'Capture using an original 0.3.4, 0.3.5, 0.3.6, 0.4.0 or 0.4.1 package');
         $history->save(Checks::execute($host, 'ENV-01', $context), []);
         $profiles->transaction(fn($state) => Profiles\record($state, Profiles\environment($host), 'ENV-01', false, ''));
         echo json_encode($host->logs, JSON_THROW_ON_ERROR);

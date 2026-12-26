@@ -1,4 +1,4 @@
-# Architecture · v0.4.1
+# Architecture · v0.5.0
 
 Larissa runs in a single REDCap installation. The entry class checks authentication, system context, module enablement and super-user status before dispatch. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
 
@@ -20,6 +20,7 @@ The Control Center links **Validation Requirements** and **Validation Reports** 
 | `LocalEvidence.php` | Records original procedure outcomes and separate applicability decisions in the next library snapshot. Compares the active change, scope, release and baseline with the stored context. The server resolves provenance from validated selections. |
 | `EvidenceReader.php` | Reads existing dashboard, profile and self-verification snapshots. Normalizes provenance, expected and actual values, raw and display statuses, methods, limitations, scoped IDs and mapping keys. The current check catalogue is available for authoring. |
 | `Packet.php` | Joins one library revision to zero or more selected runs. Evaluates requirements and gaps once, counts coverage and separates technical comparisons from edits to criteria. Supplies a shared register of unresolved requirements, current technical findings and missing comparisons to the Control Center, summary, change report and exports. |
+| `Review.php` | Builds a read-only review of the selected scope, recorded risks, control gaps and earlier issues. Uses the same assessed rows and findings as the rest of the packet. Adds no storage calls, check execution or judgments about closure. |
 | `Printer.php`, `print.css` and `Export.php` | Render the eight documents, evidence appendix and complete packet from one assessment. JSON and CSV include the reconciliation context. Browser printing provides US Letter PDF output. |
 | `Archive.php` | Appends and reads site-specific library revisions and packet snapshots through native External Module logs. |
 

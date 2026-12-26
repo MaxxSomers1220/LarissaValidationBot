@@ -77,6 +77,15 @@ final class Export
             $columns=array_merge($columns,['owner','open_requirement','open_technical','primary']);
             foreach (LocalEvidence::OUTPUT as $key) $columns[]='local_'.$key;
         }
+        if (isset($p['review'])) {
+            $context+=[
+                'renderer_version'=>$p['renderer_version'],'outside_scope_count'=>count($p['review']['outside']),
+                'high_risk_unresolved'=>count($p['review']['high']),'unassigned_count'=>count($p['review']['owners']),
+                'prior_issue_count'=>$p['previous_library']===''?'':count($p['review']['prior_issues'])
+            ];
+            $columns=array_merge($columns,['review_item','prior_deviation','prior_exception','prior_remediation',
+                'prior_retest','prior_date','prior_tester','prior_owner','prior_procedures','prior_references']);
+        }
         $csv=self::line(array_merge(array_keys($context),$columns));
         $emit=static function (string $type,array $row) use (&$csv,$context,$columns):void {
             $row['row_type']=$type;
@@ -114,6 +123,32 @@ final class Export
         }
         foreach ($p['findings']['comparison_gaps']??[] as $detail) $emit('comparison gap',compact('detail'));
         foreach ($p['criteria_changes'] as $detail) $emit('criterion change',compact('detail'));
+        if (isset($p['review'])) {
+            foreach ($p['review']['items'] as $item) {
+                $emit('review item',['section'=>$item['area'],'review_item'=>$item['item'],
+                    'detail'=>$item['action'],'affected_requirements'=>$item['requirements']]);
+            }
+            foreach ($p['review']['plan_changes'] as $section=>$change) {
+                $emit('plan change',['section'=>$section,'previous'=>$change['from'],'actual'=>$change['to']]);
+            }
+            foreach ($p['review']['reference_changes'] as $id=>$change) {
+                $emit('reference change',['requirement_id'=>$id,'prior_references'=>$change['from'],
+                    'requirement_references'=>$change['to']]);
+            }
+            foreach ($p['review']['prior_issues'] as $id=>$old) {
+                $row=$p['rows'][$id];
+                $emit('prior issue',['requirement_id'=>$id,'previous_status'=>$old['manual_status'],
+                    'previous'=>$old['manual_actual'],'prior_date'=>$old['manual_date'],
+                    'prior_procedures'=>$old['procedures'],'prior_references'=>$old['references'],
+                    'prior_deviation'=>$old['deviation'],'prior_exception'=>$old['exception'],
+                    'prior_remediation'=>$old['remediation'],'prior_retest'=>$old['retest'],
+                    'prior_tester'=>$old['tester'],'prior_owner'=>$old['owner'],
+                    'status'=>$row['status'],'actual'=>$row['actual'],'requirement_manual_date'=>$row['manual_date'],
+                    'requirement_references'=>$row['references'],'requirement_remediation'=>$row['remediation'],
+                    'requirement_retest'=>$row['retest'],'owner'=>$row['owner'],'local_tester'=>$row['local']['tester']??'',
+                    'local_state'=>$row['local']['state']??'','detail'=>$old['assessment']]);
+            }
+        }
         foreach ($p['library']['plan'] as $section=>$detail) $emit('plan',compact('section','detail'));
         return $csv;
     }

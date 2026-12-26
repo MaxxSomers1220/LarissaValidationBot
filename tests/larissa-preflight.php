@@ -2,7 +2,7 @@
 /**
  * Offline package check for the administrator-only validation module.
  * Run OUTSIDE the web root, with the same PHP version as the test web server.
- * php larissa-preflight.php /staging/larissa_v0.4.1 [REDCAP_VERSION]
+ * php larissa-preflight.php /staging/larissa_v0.5.0 [REDCAP_VERSION]
  * Supply the installed x.y.z release only when known. This does not set policy.
  *
  * Reads local files only. Never includes, executes or modifies the module.
@@ -51,7 +51,7 @@ if ($argc < 2 || $argc > 3 || $arg === '' || str_contains($arg, '://') ||
     ($redcapVersion !== null && !preg_match('/^[0-9]{1,3}[.][0-9]{1,3}[.][0-9]{1,4}$/D', $redcapVersion)) ||
     is_link(rtrim($arg, '/\\')) || !($root = realpath($arg)) || !is_dir($root) ||
     $root === dirname($root)) {
-    fwrite(STDERR, "Run php larissa-preflight.php /staging/larissa_v0.4.1 [REDCAP_VERSION]\nSupply one local extracted module folder and optionally the installed x.y.z version.\n");
+    fwrite(STDERR, "Run php larissa-preflight.php /staging/larissa_v0.5.0 [REDCAP_VERSION]\nSupply one local extracted module folder and optionally the installed x.y.z version.\n");
     exit(2);
 }
 $folder = basename($root);
@@ -60,7 +60,7 @@ if ($redcapVersion === null) {
     echo "[SKIPPED] REDCap version comparison. Check the installed version against config.json before activation.\n";
 }
 if (!preg_match('/^.+_v[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$/D', $folder)) {
-    flagIssue('Use a versioned folder such as larissa_v0.4.1 immediately under modules/.');
+    flagIssue('Use a versioned folder such as larissa_v0.5.0 immediately under modules/.');
 }
 if (str_starts_with(__FILE__, $root.DIRECTORY_SEPARATOR)) {
     flagIssue('Move this checker outside the module and the web root.');

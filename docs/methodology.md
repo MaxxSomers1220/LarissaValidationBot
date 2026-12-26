@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.4.1 · Requirements and validation documentation · DEV candidate**
+**v0.5.0 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -62,6 +62,10 @@ Before an upgrade, record a unique change reference, affected workflows, review 
 After the change, reapply the evidence selection and review historical results one by one. A previous sign-out test is historical when the release or change differs. If authentication behavior may have changed, repeat the controlled procedure and reference fresh evidence. When the site can justify reuse, explain how the change impact, risk and intended use support reliance on the original evidence. Reference a dated external decision. Missing original context calls for an independent check of the underlying record. Retest when there is doubt.
 
 In **Validation Reports**, compare a technical baseline separately from earlier criteria. A change in the installed release, a new technical target and a revised institutional acceptance criterion are three distinct facts. Investigate potential regressions and unresolved findings with the owners of affected workflows. The VSR flags incomplete evidence for any open applicable requirement or an empty applicable scope. Coverage describes evidence in the selected scope. It cannot establish regulatory compliance or justify release by itself.
+
+In the change report, distinguish a changed acceptance rule from an updated evidence ID. For example, a corrected export map can produce new evidence against an unchanged expected field list. Select an earlier requirements revision that includes the failure. Trace the issue ID to the original result, corrective action, repeated procedure, new evidence and external disposition. Check intermediate revisions separately. A successful retest cannot itself demonstrate authorized closure.
+
+Look for missing high-risk workflows even when a filtered subset has passed. Check the review priorities against the actual institutional scope. Missing owners, technical concerns, earlier findings and unfilled change controls are independent of the number of verified requirements.
 
 Read the standalone change report alongside the summary. Reconcile all open local issues, deviations, unassigned actions and technical findings, even when the baseline shows no regressions. Investigate missing comparisons. Retain the implementation, retest and human disposition records in the institutional system. Have another authorized person retrieve the packet and the referenced originals and reconcile the electronic and printable versions. Review the applicable recordkeeping rules and institutional procedures independently.
 

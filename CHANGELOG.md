@@ -1,5 +1,11 @@
 # Release history
 
+## 0.5.0 · Review priorities and earlier findings · DEV candidate
+
+- The full packet, standalone change report and Control Center flag omitted requirements, unresolved high-risk work, missing owners, incomplete controls and technical concerns. These prompts leave requirement verification counts unchanged.
+- Compare two selected requirements revisions to trace an earlier finding through corrective action and retest. Changed evidence references and plan details are separated from changes to acceptance criteria.
+- Added a deterministic [offline inspection rehearsal](docs/inspection-rehearsal.md), structured export tests and historical replay checks for v0.4.0 and v0.4.1. See [migration and rollback](docs/validation-model.md#migration-and-rollback).
+
 ## 0.4.1 · Evidence reassessment and change control · DEV candidate
 
 - Bound manual and documentary results to an evidence cycle, scope, REDCap release and baseline. Historical passes require a fresh test or documented reuse. Retained v0.4.0 reports keep their prior assessment and exports.

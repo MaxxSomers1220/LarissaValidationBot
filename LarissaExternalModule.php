@@ -9,7 +9,7 @@ if (!class_exists(\ExternalModules\AbstractExternalModule::class)) {
 
 class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
 {
-    public const VERSION = '0.4.1';
+    public const VERSION = '0.5.0';
 
     public function larissaHasAccess(): bool
     {

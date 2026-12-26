@@ -206,7 +206,7 @@ final class Workspace
             $options[$run['kind']][$key] = $label;
             $baseline[$key] = self::KINDS[$run['kind']].' · '.$label;
         }
-        $out = '<details class="lv-card"'.($this->reports && !$selected ? ' open' : '').'><summary>Scope and retained evidence · '
+        $out = '<details class="lv-card"'.($this->reports && !$selected ? ' open' : '').'><summary id="lv-selection">Scope and retained evidence · '
             .count($selected).' runs selected</summary>'.$this->form('view', ['library_id'=>$this->selection['library_id']]
                 + array_fill_keys(array_keys($this->selection), null)).'<p>The site label comes from module settings. Select runs for the same installation and release. '
             .'Leave the validation scope blank to use the plan title. Changing the scope, release or baseline can make '
@@ -219,7 +219,7 @@ final class Workspace
             $out .= self::choice('runs[]', $title, [''=>'No run selected'] + ($options[$kind] ?? []), $selected[$kind] ?? '');
         }
         $out .= self::choice('baseline','Earlier run for change control', [''=>'No comparison'] + $baseline, $this->selection['baseline'])
-            .self::choice('previous_library','Earlier revision for criteria comparison',
+            .self::choice('previous_library','Earlier revision for criteria and issue comparison',
                 [''=>'No comparison'] + $this->revisionList(true), $this->selection['previous_library'])
             .self::field('lookup','Older run lookup (optional)', '', 32, 'text', 'placeholder="review/ followed by the run ID"')
             .'</div><p class="lv-muted">Use review/, profile/ or self/ followed by the retained 24-character ID. '
@@ -538,6 +538,62 @@ final class Workspace
             .'<p>'.$comparison.'</p></form></div>';
     }
 
+    private function reviewPriorities(): string
+    {
+        $review = $this->packet['review'] ?? [];
+        $items = $review['items'] ?? [];
+        $prior = $review['prior_issues'] ?? [];
+        $out = '';
+        if ($items) {
+            $label = count($items).(count($items) === 1 ? ' item' : ' items');
+            if (!empty($review['high'])) $label .= ' · High risk and unresolved · '.count($review['high']);
+            if (!empty($review['owners'])) $label .= ' · Unassigned · '.count($review['owners']);
+            if (!$this->packet['summary']['incomplete']) {
+                $out .= '<p class="lv-caution"><b>All applicable requirements in this scope passed.</b> '
+                    .'The following items still need institutional review.</p>';
+            }
+            $out .= '<details'.(count($items)<=3 ? ' open' : '').'><summary>Review priorities · '.$label.'</summary><dl class="lv-facts">';
+            foreach ($items as $item) {
+                $out .= '<dt>'.self::h($item['area']).'</dt><dd><b>'.self::h($item['item']).'</b> '
+                    .self::h($item['action']).($item['requirements']
+                        ? '<br><code>'.self::h(implode(', ', $item['requirements'])).'</code>' : '').'</dd>';
+            }
+            $out .= '</dl></details>';
+        }
+        if ($this->packet['previous_library'] === '') {
+            $out .= '<p class="lv-muted">No earlier requirements revision selected. ';
+            if ($this->example) $out .= 'The example has no local revision history.';
+            elseif ($this->library['revision'] < 2) $out .= 'Comparison requires two saved revisions.';
+            else $out .= 'To compare prior issues, open <a href="#lv-selection">Scope and retained evidence</a>, '
+                .'choose an earlier revision and apply the selection.';
+            $out .= '</p>';
+        } elseif ($prior) {
+            $out .= '<details><summary>Issues in the selected earlier revision · '.count($prior).'</summary>'
+                .'<p class="lv-muted">Compare the two revisions with the controlled originals. '
+                .'Check intervening revisions and confirm any closure separately.</p>';
+            foreach ($prior as $id=>$issue) {
+                $row = $this->packet['rows'][$id] ?? null;
+                $out .= '<article class="lv-result"><h4>'.self::h($id).'</h4><dl class="lv-facts">'
+                    .'<dt>Earlier local result</dt><dd>'.self::issueSummary($issue, $issue['manual_status']).'</dd>'
+                    .'<dt>Current assessment</dt><dd>'.($row ? self::issueSummary($row, $row['status']) : 'Outside this selection').'</dd>'
+                    .'<dt>Follow-up</dt><dd>'.self::h($issue['assessment']).'</dd></dl></article>';
+            }
+            $out .= '</details>';
+        }
+        return $out;
+    }
+
+    private static function issueSummary(array $row, string $status): string
+    {
+        $parts = [$status];
+        if ($row['manual_date'] !== '') $parts[] = $row['manual_date'];
+        if ($row['references']) $parts[] = 'Evidence '.implode(', ', $row['references']);
+        foreach (['deviation'=>'Deviation', 'exception'=>'Exception', 'remediation'=>'Remediation', 'retest'=>'Retest'] as $key=>$label) {
+            if (($row[$key] ?? '') !== '') $parts[] = $label.' '.$row[$key];
+        }
+        return self::h(implode(' · ', $parts));
+    }
+
     private function findings(): string
     {
         $findings = $this->packet['findings'];
@@ -570,6 +626,7 @@ final class Workspace
     {
         $out = '<section class="lv-card"><div class="lv-row"><h3>Document preview</h3><span class="lv-status">For review</span></div>'
             .$this->previewButtons()
+            .$this->reviewPriorities()
             .'<p class="lv-muted">Previews use the applied scope and evidence. In the new tab, print on US Letter or choose Save as PDF. '
             .'Previewing and downloading leave the archive unchanged.</p>';
         if (!$this->example) {
@@ -625,8 +682,9 @@ final class Workspace
                 .'<br>Packet ID <code>'.self::h($info['id']).'</code> · Summary <code>'.self::h($info['document_id']).'</code></li>';
         }
         return '<section class="lv-card"><h3>Packet history</h3><p>Open a saved revision using its original scope and evidence.</p>'
-            .'<p class="lv-caution">Saved packets keep the assessment rules used when created. For packets from v0.4.0, '
-            .'reassess prior local passes and reconcile the full list of findings in a new preview before relying on them.</p>'
+            .'<p class="lv-caution">Saved packets retain their original findings. For v0.4.0 and v0.4.1, '
+            .'generate a new preview with an earlier requirements revision to compare prior issues. '
+            .'For v0.4.0, also reassess prior local passes and reconcile the findings.</p>'
             .($options ? $this->savedForm($options).'<details><summary>Recent packet identifiers</summary><ul>'.$rows.'</ul></details>'
                 : '<p class="lv-muted">No recent packets available.</p>')
             .'<details><summary>Find an earlier packet by ID</summary>'.$this->savedForm([]).'</details></section>';

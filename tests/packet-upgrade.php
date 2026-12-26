@@ -1,6 +1,7 @@
 <?php
 // Offline only. Use two PHP processes and trusted extracted releases, never institutional logs.
 // php tests/packet-upgrade.php capture dist/larissa_v0.4.0 | php tests/packet-upgrade.php verify .
+// php tests/packet-upgrade.php capture dist/larissa_v0.4.1 | php tests/packet-upgrade.php verify .
 declare(strict_types=1);
 namespace ExternalModules {
     if (PHP_SAPI !== 'cli') exit;
@@ -46,7 +47,7 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
     function exports(array $packet): array
     {
         $outputs = [];
-        foreach (['ALL','CHG','VSR'] as $view) {
+        foreach (['ALL', ...Packet::CODES] as $view) {
             foreach (['json','csv','html'] as $format) {
                 $text = Export::render($packet, $view, $format);
                 if ($format==='html') {
@@ -77,7 +78,7 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
     $packets = new Archive($host, $site, Archive::PACKET);
 
     if ($argv[1]==='capture') {
-        expect(LarissaExternalModule::VERSION==='0.4.0', 'Capture using the original v0.4.0 package');
+        expect(in_array(LarissaExternalModule::VERSION, ['0.4.0','0.4.1'], true), 'Capture using a v0.4.0 or v0.4.1 package');
         $plan = Library::plan(Library::initial($site), ['scope'=>'Synthetic qualification', 'change_reference'=>'CHG-01']);
         $libraries->append($plan, '');
         $library = $plan;
@@ -92,25 +93,30 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
             $libraries->append($library, $library['parent']);
         }
         $packet = Packet::build($library);
-        expect($packet['summary']['verified']===2 && !$packet['summary']['incomplete'], 'Invalid v0.4.0 fixture');
+        expect($packet['renderer_version']===LarissaExternalModule::VERSION && $packet['summary']['verified']===2
+            && !$packet['summary']['incomplete'], 'Invalid historical fixture');
         $packets->append($packet, '');
         echo json_encode(['logs'=>$host->logs, 'exports'=>exports($packet)], JSON_THROW_ON_ERROR);
         exit;
     }
 
-    expect(version_compare(LarissaExternalModule::VERSION, '0.4.0', '>'), 'Verify using a newer release');
     $fixture = json_decode(stream_get_contents(STDIN), true, 16, JSON_THROW_ON_ERROR);
     $original = $host->logs = $fixture['logs'];
     $library = $libraries->load($libraries->recent()[0]['id']);
     $packet = $packets->load($packets->recent()[0]['id']);
+    $version = $packet['renderer_version'];
+    expect(version_compare(LarissaExternalModule::VERSION, $version, '>'), 'Verify using a newer release');
+    $bound = $version==='0.4.1';
+    expect(isset($library['cycle'])===$bound && !array_key_exists('review', $packet),
+        'Replay retroactively added context or review findings');
     expect($packet['library']===$library && $packet['summary']['verified']===2 && !$packet['summary']['incomplete'],
-        'Saved v0.4.0 assessment changed');
+        'Saved assessment changed for v'.$version);
     foreach (exports($packet) as $key=>$output) {
         expect($output===$fixture['exports'][$key], 'Archived export changed in '.$key);
     }
     expect($host->logs===$original, 'Replay modified historical logs');
 
-    // New assessments of an unbound v0.4.0 result must not inherit the old Pass.
+    // A routine owner edit leaves the evidence cycle alone. A change reference starts a new cycle.
     $edited = Library::save($library, $library['requirements']['OQ-01'] + [
         'owner'=>'Operations', 'confirm_manual'=>'1', 'evidence_action'=>'keep'
     ], 'OQ-01', []);
@@ -118,10 +124,27 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
     $changed = Library::plan($edited, ['change_reference'=>'CHG-02', 'scope'=>'Second qualification']);
     $libraries->append($changed, $edited['id']);
     foreach ([$library, $libraries->load($edited['id']), $libraries->load($changed['id'])] as $source) {
-        // A preview with identical selections and revision has different findings after the upgrade.
+        // Even an identical selection and revision gets fresh document IDs on a new assessment.
         $revision = $source['id']===$library['id'] ? 1 : 2;
         $assessment = Packet::build($source, [], null, '', 'All', null, $revision);
-        expect($assessment['id']!==$packet['id'], 'Reassessment reused a historic document ID');
+        expect($assessment['id']!==$packet['id'] && !array_intersect($assessment['documents'], $packet['documents']),
+            'Reassessment reused a historic document ID');
+        if (version_compare(LarissaExternalModule::VERSION, '0.5.0', '>=')) {
+            expect(isset($assessment['review']) && is_array($assessment['review']), 'Missing new review model');
+        }
+        if ($bound && $source['id']!==$changed['id']) {
+            expect($assessment['summary']['verified']===2 && !$assessment['summary']['incomplete']
+                && !$assessment['findings']['requirements'], 'Lost valid same-cycle evidence after upgrade');
+            foreach (['OQ-01','IQ-02'] as $id) {
+                $row = $assessment['rows'][$id];
+                expect($row['verified'] && $row['status']==='Pass' && $row['local']['state']==='Current'
+                    && $row['local']['original_cycle']===$library['cycle']['id']
+                    && $row['local']['source_revision']===$packet['rows'][$id]['local']['source_revision'],
+                    'Incorrect original execution context for '.$id);
+            }
+            continue;
+        }
+        // Unbound v0.4.0 passes and v0.4.1 passes in a new change require reassessment.
         foreach (['OQ-01','IQ-02'] as $id) {
             $row = $assessment['rows'][$id];
             expect($row['status']==='Not Verified' && $row['manual_status']==='Pass' && $row['gaps'] && !$row['verified'],
@@ -138,7 +161,7 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
         }
     }
     $packets->append($assessment, $packet['id']);
-    // A documented decision can cover one legacy record without inventing its original context.
+    // A documented decision can cover one record without changing its original context.
     $reused = Library::save($changed, $changed['requirements']['OQ-01'] + [
         'confirm_manual'=>'1', 'evidence_action'=>'reuse', 'reviewer'=>'QA',
         'reviewed_on'=>'2025-06-02', 'decision_ref'=>'REVIEW-09',
@@ -150,11 +173,12 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
     expect($reassessed['summary']['verified']===1 && $reassessed['summary']['incomplete']
         && $reassessed['rows']['OQ-01']['owner']==='Operations'
         && $local['state']==='Reused' && $local['decision_ref']==='REVIEW-09'
-        && $local['original_cycle']==='' && $local['original_release']===''
+        && $local['original_cycle']===($bound ? $library['cycle']['id'] : '')
+        && $local['original_change']===($bound ? 'CHG-01' : '') && $local['original_release']===''
         && $reassessed['rows']['IQ-02']['status']==='Not Verified', 'Legacy decision attributed incorrectly');
     expect($packets->load($assessment['id'])===$assessment && $packets->load($packet['id'])===$packet
         && $libraries->load($library['id'])===$library, 'Old and new records cannot coexist');
     expect(count($host->logs)===count($original)+4 && array_slice($host->logs, 0, count($original))===$original,
         'Upgrade overwrote legacy records');
-    echo 'v0.4.0 packet exports preserved and legacy evidence requires reassessment on '.LarissaExternalModule::VERSION."\n";
+    echo 'v'.$version.' packet exports, evidence context and reassessment verified on '.LarissaExternalModule::VERSION."\n";
 }

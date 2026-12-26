@@ -49,11 +49,12 @@ if __name__ == '__main__':
     parser.add_argument('directory', type=Path)
     parser.add_argument('--stress', type=Path)
     parser.add_argument('--change', type=Path)
+    parser.add_argument('--rehearsal', type=Path, help='Output directory from tools/rehearsal.php')
     args = parser.parse_args()
-    full = check(args.directory / 'packet.html', 11)
+    full = check(args.directory / 'packet.html', 13)
     assert 'Validation evidence remains incomplete' in full
     for name in ('VMP', 'IQ', 'OQ', 'PQ', 'RTM', 'RISK', 'VSR', 'CHG', 'EVID'):
-        single = check(args.directory / f'{name}.html', 2 if name == 'CHG' else 1)
+        single = check(args.directory / f'{name}.html', {'CHG': 3, 'VSR': 2}.get(name, 1))
         assert f'LAR-SAMPLE-{name}' in single and f'LAR-SAMPLE-{name}' in full
         if name in ('CHG', 'VSR'):
             for marker in ('Validation evidence remains incomplete', '8 verified', '7 unresolved',
@@ -63,6 +64,16 @@ if __name__ == '__main__':
             for marker in ('DEMO-CHG-042', '17.3.33', '17.3.34', 'MAN-OQ-02', 'DOC-IQ-01',
                            'Unresolved requirements', 'Review and disposition'):
                 assert marker in single, ("Missing change detail", marker)
+    if args.rehearsal:
+        for name, pages in [('packet', 16), ('VSR', 3), ('CHG', 4)]:
+            text = check(args.rehearsal / f'{name}.html', pages)
+            for marker in ('Fictional offline example', '3 verified', '3 unresolved', 'Review priorities',
+                           'DEV-107', 'DEV-123', 'EV-API-01', 'EV-API-02', 'RT-107', 'REUSE-02',
+                           'Unassigned follow-up', 'Validation evidence remains incomplete'):
+                assert marker in text, (name, 'Missing rehearsal evidence', marker)
+            if name != 'VSR':
+                for marker in ('Plan changes', 'Evidence reference changes', 'PQ-ECONSENT'):
+                    assert marker in text, (name, 'Missing change comparison', marker)
     if args.change:
         text = check(args.change)
         for marker in ('OQ-LOGOUT', 'OQ-AUDIT', 'IQ-RECOVERY', 'DEV-123', 'Quality lead',

@@ -94,6 +94,11 @@ check($submit('preview',['library_id'=>'example']+$selection)[0]===422,'no runs 
 check($submit('preview',['code'=>'../bad']+$selection)[0]===422,'unregistered document denied');
 check($submit('record',['report_head'=>'','library_id'=>'']+$selection)[0]===422,'explicit pinned revision on save');
 $single=['library_id'=>$lib,'runs'=>['review/'.$review]];
+[$code,$screen]=$submit('view',$single);
+check($code===200 && str_contains($screen,'All applicable requirements in this scope passed.') &&
+    str_contains($screen,'Review priorities') && str_contains($screen,'No earlier requirements revision selected.') &&
+    str_contains($screen,'href="#lv-selection"') && str_contains($screen,'v0.4.0 and v0.4.1'),
+    'all selected passes still show documentation and comparison needs');
 foreach (array_merge(['ALL'],Packet::CODES) as $code) {
     [$status,$html]=$submit('preview',['code'=>$code]+$single);
     check($status===200 && str_contains($html,'For review') && !str_contains($html,'<script') &&
@@ -199,6 +204,23 @@ foreach (['CHG','ALL'] as $document) {
 }
 check($submit('saved',$saved)[1]===$frozen && $host->queries===$queries && $host->logs===$priorLogs,
     'passive review leaves both original and current evidence untouched');
+
+// Choose the earlier failed revision after a controlled retest. The current fields no longer contain DEV-123.
+$retest=['evidence_action'=>'retest','manual_status'=>'Pass','manual_actual'=>'Expected edit appears.',
+    'references'=>'EVID-003','retest'=>'RT-003','review'=>'Reviewed','deviation'=>'','remediation'=>'FIX-003']+$failed;
+check($submit('save',['req'=>$retest,'original'=>'OQ-AUDIT']+$cycle)[0]===200,'repeat audit procedure');
+$comparison=['previous_library'=>$cycle['library_id'],'library_id'=>end($host->logs)['lr_run']]+$cycle;
+$priorLogs=$host->logs;
+[$code,$screen]=$submit('view',$comparison);
+check($code===200 && str_contains($screen,'Issues in the selected earlier revision') &&
+    str_contains($screen,'DEV-123') && str_contains($screen,'EVID-002') && str_contains($screen,'EVID-003') &&
+    str_contains($screen,'RT-003') && !str_contains($screen,'No earlier requirements revision selected.') &&
+    !str_contains($screen,'All applicable requirements in this scope passed.'),'earlier issue and current retest coexist');
+[$code,$json]=$submit('json',$comparison);
+$reviewData=json_decode($json,true,24,JSON_THROW_ON_ERROR)['review'];
+check($code===200 && $reviewData['items'] && $reviewData['prior_issues']['OQ-AUDIT']['deviation']==='DEV-123' &&
+    str_contains($screen,htmlspecialchars($reviewData['prior_issues']['OQ-AUDIT']['assessment'],ENT_QUOTES,'UTF-8')) &&
+    $host->queries===$queries && $host->logs===$priorLogs,'review priorities and retained issue comparison are passive');
 
 $host->settings['larissa-site-code']='Different';
 check($submit('json',['site'=>'DEV / Different','runs'=>$single['runs']])[0]===422 &&

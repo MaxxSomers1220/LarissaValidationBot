@@ -3,11 +3,12 @@ declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule\Validation;
 
 use RigbysCloud\LarissaExternalModule\Evidence;
+require_once __DIR__.'/Review.php';
 
 /** One immutable assessment for all views. No framework, configuration or execution calls. */
 final class Packet
 {
-    private const VERSION='0.4.1';
+    private const VERSION='0.5.0';
     public const CODES=['VMP','IQ','OQ','PQ','RTM','RISK','VSR','CHG','EVID'];
 
     public static function build(array $library,array $runs=[],?array $baseline=null,string $scope='',
@@ -88,6 +89,7 @@ final class Packet
         $summary['incomplete']=!$summary['applicable'] || $summary['unresolved']>0;
         $changes=self::changes($runs[0]??null,$baseline,$rows);
         $findings=self::findings($rows,$runs,$baseline,$changes);
+        $review=Review::build($library,$rows,$findings,$previousLibrary);
         $criteria_changes=self::criteriaChanges($previousLibrary,$library,$category);
         $previous_library=$previousLibrary['id']??'';
         // Stable identities across formats and previews of the same selections.
@@ -97,7 +99,7 @@ final class Packet
         $created=gmdate('c');
         return ['schema'=>1,'document_status'=>'For review','approval'=>'No approval or release authorization',
             'renderer_version'=>self::VERSION]+compact('id','revision','created','scope','category','site','example',
-            'library','context','runs','baseline','rows','summary','findings','changes','documents','previous_library','criteria_changes');
+            'library','context','runs','baseline','rows','summary','findings','review','changes','documents','previous_library','criteria_changes');
     }
 
     private static function assertRun(array $run,string $site): void
@@ -207,7 +209,7 @@ final class Packet
             if ($category!=='All' && ($before[$id]['category']??'')!==$category && ($after[$id]['category']??'')!==$category) continue;
             if (!isset($before[$id])) { $out[]=$id.' added to the library'; continue; }
             if (!isset($after[$id])) { $out[]=$id.' removed from scope'; continue; }
-            foreach ([...Library::DEFINITION,'references','risk'] as $key) {
+            foreach ([...Library::DEFINITION,'risk'] as $key) {
                 $old=$before[$id][$key]; $new=$after[$id][$key];
                 if ($old!==$new) $out[]=$id.' · '.$key.' · '.(is_array($old)?implode(', ',$old):$old).' → '.(is_array($new)?implode(', ',$new):$new);
             }

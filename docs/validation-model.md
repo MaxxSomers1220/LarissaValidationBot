@@ -1,6 +1,6 @@
 # Validation model and document control
 
-**v0.4.1 DEV candidate · Schema 1**
+**v0.5.0 DEV candidate · Schema 1**
 
 The module assembles one assessment from an institutional requirements revision and selected, previously retained evidence. Eight documents and an evidence appendix read that assessment. Opening either page, previewing, printing, filtering or exporting never starts a verification run. Saving a revision is a separate administrator action. All document statuses are **For review**.
 
@@ -31,6 +31,26 @@ The module assembles one assessment from an institutional requirements revision 
 The local requirement ID is stable across edits. It differs from a native check’s mapping key, such as `LAR-REVIEW-ENV-03`. The scoped ID distinguishes dashboard `review/ENV-03` from profile `profile/ENV-03`. The first examines the time zone. The second examines the database. `self/LAR-003` belongs to the module’s verification scope. A fact such as `database.connectivity` links repeated observations without substituting one scope for another.
 
 The administrator supplies only selection IDs. The server resolves checks from stored snapshots through the existing history readers. The active site must match every library, run, evidence row and baseline. Unlabelled history remains available through the original exporters. Select up to one current run per source, all for the same REDCap version. Confirm the dates and responding nodes are appropriate for the intended change. Choose a baseline for an earlier release separately. Recent menus use 25 dashboard and 25 combined profile and self runs. To find an older run enter its source and full ID, for example `review/` followed by the run ID.
+
+## Review a change across two revisions
+
+In **Validation Reports**, open **Scope and retained evidence**. Choose the current requirements revision and an earlier one that still records the finding. Select the evidence and technical baseline independently. A pre-upgrade run cannot supply a previous requirements revision. A requirements revision cannot replace an expired pre-upgrade run.
+
+**Review priorities** groups questions about the selected work. Start with high-risk unresolved items, reported deviations and missing assignments. Check the list of omitted IDs when selecting just one qualification. Confirm the intended use covers the work under review. A missing control such as a closure reference can be appropriate during planning. Record its applicability locally. The module makes no decision about release or risk acceptance.
+
+The cover, summary and standalone change report separate current coverage from follow-up. A green result for every selected criterion can coexist with omitted requirements, technical findings or missing institutional records. The totals for these groups overlap. The number of questions has no scoring meaning.
+
+When a prior revision is selected, the summary and change report compare previously documented deviations, exceptions and adverse manual or documentary outcomes with the current assessment. They retain the earlier ID, tester, owner, procedure, evidence references, execution date and corrective action where recorded. A passing retest is labelled only for a current retest against the same definition, a different retest reference and fresh evidence. A changed definition requires a comparability review. An unrelated or missing execution cannot establish closure.
+
+Only in-scope current requirements are compared for earlier issues. The chain between snapshots is not reconstructed. Check other revisions and the controlled archive if an issue arose and disappeared between them. No comparison is inferred without an earlier revision. The technical comparison and institutional criteria history remain separate.
+
+### Stored review fields and exports
+
+Each new packet includes a `review` object in the existing schema 1 snapshot. `items` holds the area, review point, action and requirement IDs. `outside`, `high`, `owners`, `actions` and `issues` hold the relevant IDs. `plan` and `change` list empty control fields. `prior_issues` stores the selected earlier issue details by requirement ID. `plan_changes` compares scope, intended use, strategy, acceptance, change reference and impact. `reference_changes` separates document references from acceptance criteria. The two revision IDs and report generator version remain in the packet. The originating module version stays with each run.
+
+JSON preserves the object. CSV adds `review item`, `prior issue`, `plan change` and `reference change` rows. Only requirement and association rows describe coverage. The prior issue count is blank when no comparison was selected. Previous and current values can coexist in a single comparison row. Each export still contains the reconciliation context, even for an individual document.
+
+Saving adds these fields to the existing packet log event. A retained packet can therefore outlive an earlier issue’s source revision. Apply institutional retention and access rules to the whole snapshot and to downloaded copies. This version adds no database schema, log event type, external storage, automatic evidence lookup or edit to earlier records. Additional comparison text consumes part of the existing bounded log capacity.
 
 ## Record or reassess local evidence
 
@@ -91,7 +111,7 @@ Native log retention applies to both revisions and packet evidence. The framewor
 ## Migration and rollback
 
 1. Export current evidence and preserve the previous version folder, module settings, digest and approved backups. Confirm host retention and capacity with the REDCap administrator.
-2. Use the versioned v0.4.1 deployment ZIP alongside the existing folder on every DEV node. Retain the `larissa` prefix. Verify the package independently, scan in Control Center and switch versions at system level. Update the release pin. There is no database migration, backfill, automatic template activation or rewrite of native logs.
-3. Open a saved v0.4.0 packet using **Packet history** to reproduce the original assessment. It may have credited an older local pass or omitted open findings from change control. For current work generate a new preview, reconsider all historical outcomes and save a separate packet revision. Earlier library entries lack the new cycle context. Their previous results cannot supply a Pass automatically. The first explicit edit stores the extended snapshot under the existing log event and schema.
+2. Use the versioned v0.5.0 deployment ZIP alongside the existing folder on every DEV node. Retain the `larissa` prefix. Verify the package independently, scan in Control Center and switch versions at system level. Update the release pin. There is no database migration, backfill, automatic template activation or rewrite of native logs.
+3. Reopen saved v0.4.1 packets to check the original figures and evidence. These packets predate review priorities and earlier issue comparisons. Create a new revision to add those views. Open a saved v0.4.0 packet using **Packet history** to reproduce the original assessment. It may have credited an older local pass or omitted open findings from change control. For current work generate a new preview, reconsider all historical outcomes and save a separate packet revision. Earlier library entries lack the new cycle context. Their previous results cannot supply a Pass automatically. The first explicit edit stores the extended snapshot under the existing log event and schema.
 4. Confirm the correct environment and alias, open prior exports, test one local revision and packet, verify readback and run a fresh baseline. Earlier profiles may lack document IDs or methods. Absent provenance cannot establish a technical pass.
-5. For rollback, export native reports, saved packets and JSON for the latest local requirements first. Switch back to the previous version and restore its pin on every node. Verify access to original reports. Versions before v0.4.0 ignore the workspace events. v0.4.0 cannot interpret the extended library and may pause the validation workspace. Avoid editing requirements or saving packets during rollback. Keep those events and the prefix intact. Re-enable v0.4.1 under the same labels to read retained revisions. If a rollback cannot be verified, disable the module and follow the site incident process.
+5. For rollback, export native reports, saved packets and JSON for the latest local requirements first. Switch back to the previous version and restore its pin on every node. Verify access to original reports. v0.4.1 cannot present the v0.5.0 review fields in its printable or CSV views. Preserve the v0.5.0 exports before switching. Versions before v0.4.0 ignore the workspace events. v0.4.0 cannot interpret the extended library and may pause the validation workspace. Avoid editing requirements or saving packets during rollback. Keep those events and the prefix intact. Re-enable v0.5.0 under the same labels to read retained revisions. If a rollback cannot be verified, disable the module and follow the site incident process.
