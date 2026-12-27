@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.7.0 · Requirements and validation documentation · DEV candidate**
+**v0.7.1 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -26,6 +26,20 @@ Larissa does not assign risk scores. The site selects risk classifications, reco
 
 Larissa executes the two automated methods. Deferred service entries indicate the method a site can use to close a gap independently. Their automated status remains **Not Verified**. Record manual and documentary outcomes separately in the requirements revision. Keep the evidence itself and formal review records in institutional storage.
 
+## Services requiring separate verification
+
+These activities belong to the local testing plan. Retain the full evidence under institutional controls. Use only sanitized references in Larissa.
+
+| Service | Method | Site activity |
+|---|---|---|
+| API access | Manual verification | Exercise an authorized API request against a synthetic project. Keep credentials outside Larissa. |
+| Email delivery | Manual verification | Confirm receipt in an approved test mailbox. |
+| File storage | Manual verification | Upload and retrieve an approved synthetic file. |
+| Survey workflow | Manual verification | Exercise the intended survey path in a dedicated test project. |
+| Authentication and SSO | Manual verification | Confirm the configured sign-in method and sign-out behavior with designated test accounts. |
+| Scheduled jobs | Documentary evidence | Review recent job executions and failures in the authorized administrative tools. |
+| Recovery testing | Documentary evidence | Review the latest authorized recovery exercise record. Larissa never accesses backups. |
+
 ## Test consistent intended performance
 
 For work under [21 CFR 11.10(a)](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-A/part-11/subpart-B/section-11.10), use these checks as specific evidence about the named behavior. Each check runs with versioned inputs and compares the result to an independently specified expectation. Keep the generated run ID with the applicable validation or change record.
@@ -42,7 +56,7 @@ The site can associate the results with a local requirement as **Supporting only
 
 ## Interpret the automatic capture
 
-**Verify System** records three sources from one explicit request. Report totals count 65 scoped results. The full profile supplies the technical comparison, dashboard readings supply a second view of selected facts, and self-checks concern Larissa. A shared database query is a single observation. The comparison uses the full profile only. An earlier library is compared when it was frozen in the selected baseline packet and the current revision is newer.
+The first **Save and verify system** action and subsequent **Verify System** requests each record three sources. The dashboard shows the latest retained assessment for those labels. Its change summary uses the original comparison, even if a different baseline is eligible for the next run. Report totals count 65 scoped results. The full profile supplies the technical comparison, dashboard readings supply a second view of selected facts, and self-checks concern Larissa. A shared database query is a single observation. The comparison uses the full profile only. An earlier library is compared when it was frozen in the selected baseline packet and the current revision is newer.
 
 Read the comparison groups separately. A worse comparable ranked result indicates a potential regression. A new error or missing observation indicates unavailable evidence. Policy changes, changes in method or scope, and ordinary reading changes have their own groups. An unchanged negative finding is still outstanding. Conditions that improve still need review. The timestamp suffix on a successful time zone observation changes by design. A baseline comparison identifies differences between captures and cannot identify the code change that caused them.
 
@@ -101,7 +115,7 @@ JSON, CSV and printable HTML represent the same run. A repeat export does not cr
 |---|---|
 | `document_id`, `evidence_reference`, `scope` | The stable ID combines `LAR-REVIEW-`, `LAR-PROFILE-` or `LAR-SELF-` with the run ID. The evidence reference pairs the scope and run ID. |
 | `document_revision`, `document_status` | Revision **1** and **For review** describe the document. A later run has its own ID. |
-| `environment_label`, `instance_alias`, `started_utc` | These identify the operator-labelled environment and the run’s start time. |
+| `environment_label`, `instance_alias`, `started_utc` | These identify the configured environment and the run’s start time. |
 | `redcap_version`, `module_version`, `library_version` | These identify the installed REDCap release, Larissa release and relevant test library. Libraries can have distinct versions. |
 | `verification_method`, `requirement_key`, `display_status`, `status` | Each result distinguishes the evidence method, local mapping key, human-readable label and raw status. |
 
@@ -110,7 +124,7 @@ New profile and self-check snapshots retain these fields. Archived profile runs 
 - Read the expected result, actual value, method and limitation alongside the status. A **Pass** applies only to the stated criterion. **Warning** calls for review. **Fail** records a definite mismatch. **Error** means execution failed.
 - **Not Verified** means the required evidence was unavailable or the check was deferred. **Not Applicable** means no criterion applies to that result. Neither counts as a pass.
 - **Observed** is a display label. A readable REDCap release without a target, the profile PHP version and a recognized authentication method retain the raw status **Pass** for detection alone. An optional extension or service flag observed without a site requirement retains **Not Applicable**. These observations carry no policy verdict. The dashboard PHP check separately compares the runtime to the module minimum.
-- Retain the report with the site label, installed versions, test library version, UTC execution time, baseline ID where relevant and independent release receipt. Keep the review record in controlled local storage. An operator-entered alias does not authenticate a host. A checksum cannot establish reviewer identity or recover a deleted log.
+- Retain the report with the site label, installed versions, test library version, UTC execution time, baseline ID where relevant and independent release receipt. Keep the review record in controlled local storage. Neither a generated nor a customized alias authenticates the host. A checksum cannot establish reviewer identity or recover a deleted log.
 
 Investigate discrepancies and record their effect, action taken and retest reference. Document any unresolved gap and the site’s decision separately. Larissa does not issue approvals, electronic signatures, certificates or compliance determinations.
 

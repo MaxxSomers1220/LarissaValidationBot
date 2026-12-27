@@ -325,5 +325,6 @@ namespace {
     require __DIR__.'/validation.php';
     require __DIR__.'/qualification.php';
     require __DIR__.'/system.php';
+    require __DIR__.'/setup.php';
     echo "$n assertions passed\n";
 }

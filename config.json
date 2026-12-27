@@ -74,7 +74,7 @@
         {
             "key": "larissa-environment",
             "type": "dropdown",
-            "name": "Environment label for evidence (optional)",
+            "name": "Evidence environment. Leave blank to choose it during dashboard setup.",
             "choices": [
                 {
                     "name": "Unspecified",
@@ -106,7 +106,7 @@
         {
             "key": "larissa-site-code",
             "type": "text",
-            "name": "Optional non-sensitive instance alias shown in reports. Start with a letter and use up to 24 letters, numbers, underscores or hyphens. Never enter a hostname, account or secret.",
+            "name": "Non-sensitive instance alias for reports. Leave blank for a dashboard suggestion. Start with a letter and use up to 24 letters, numbers, underscores or hyphens. Never enter a hostname, account or secret.",
             "super-users-only": true
         },
         {

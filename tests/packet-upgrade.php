@@ -78,7 +78,7 @@ namespace RigbysCloud\LarissaExternalModule\Validation {
     $packets = new Archive($host, $site, Archive::PACKET);
 
     if ($argv[1]==='capture') {
-        expect(in_array(LarissaExternalModule::VERSION, ['0.4.0','0.4.1','0.5.0','0.6.0','0.6.1'], true), 'Capture using a v0.4.0, v0.4.1, v0.5.0, v0.6.0 or v0.6.1 package');
+        expect(in_array(LarissaExternalModule::VERSION, ['0.4.0','0.4.1','0.5.0','0.6.0','0.6.1','0.7.0'], true), 'Capture using a v0.4.0, v0.4.1, v0.5.0, v0.6.0, v0.6.1 or v0.7.0 package');
         $plan = Library::plan(Library::initial($site), ['scope'=>'Synthetic qualification', 'change_reference'=>'CHG-01']);
         $libraries->append($plan, '');
         $library = $plan;

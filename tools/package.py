@@ -22,7 +22,7 @@ FILES = (
     "config.json", "LarissaExternalModule.php", "README.md", "docs/methodology.md",
     "dashboard.php", "run.php", "export.php",
     "assets/larissa.css", "assets/larissa.js",
-    "lib/Facts.php", "lib/Evidence.php", "lib/Checks.php", "lib/Controller.php", "lib/SystemVerification.php", "lib/Dashboard.php", "lib/Download.php",
+    "lib/Facts.php", "lib/Evidence.php", "lib/Checks.php", "lib/Controller.php", "lib/SiteSetup.php", "lib/SystemVerification.php", "lib/Dashboard.php", "lib/Download.php",
     "lib/History.php", "lib/Legacy.php", "lib/Report.php", "lib/Review.php",
 )
 VERSION_FIELDS = {

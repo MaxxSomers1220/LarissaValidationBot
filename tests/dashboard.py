@@ -31,6 +31,9 @@ def setup(browser, mode='dashboard', width=930, mock='ok', scripts=True):
     page.on('pageerror', lambda error: errors.append(str(error)))
     content = (base / (mode + '.html')).read_text()
     if mode != 'report':
+        # These existing fixtures exercise the individual checks inside both disclosures.
+        for section in ('lr-advanced', 'lr-individual'):
+            content = content.replace(f'id="{section}">', f'id="{section}" open>')
         content = '<!doctype html><html><body style="margin:0">' + content + '</body></html>'
 
     def intercept(route):
@@ -91,7 +94,7 @@ with sync_playwright() as playwright:
                     page.locator('summary', has_text='Run history').click()
                     assert page.locator('.lr-history a').count() == 2
                     assert page.locator('button[name="larissa_format"]').count() == 3
-                    assert page.locator('form').count() == 2
+                    assert page.locator('#lr-advanced form').count() == 2
                     assert page.evaluate('document.body.scrollWidth <= innerWidth'), (width, 'history')
                     if width == 930:
                         screenshot(page, 'expanded')
@@ -102,7 +105,7 @@ with sync_playwright() as playwright:
     print('Four views passed at four widths.')
     page = setup(browser, 'empty')
     page.locator('.lr-primary').click()
-    page.wait_for_url('**/*larissa_run=0123456789abcdef01234567')
+    page.wait_for_url('**/*larissa_run=0123456789abcdef01234567#lr-individual')
     action, data = page.evaluate("JSON.parse(sessionStorage.getItem('last'))")
     assert action == 'larissa-run' and data['larissa_check'] == 'all' and data['larissa_previous'] == 'empty'
     assert data['larissa_context'].startswith('17.3.34|') and len(data) == 3

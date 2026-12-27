@@ -1,5 +1,11 @@
 # Release history
 
+## 0.7.1 · Control Center setup and dashboard · DEV candidate
+
+- Set missing labels and start verification from the dashboard. Larissa suggests a random alias and preserves existing settings.
+- View the latest results, changes against the recorded baseline and five recent packets. Open **Advanced tools** for individual tests and custom reports. The [methodology](docs/methodology.md#services-requiring-separate-verification) now covers separate service tests.
+- Keep v0.7.0 evidence and compatible full-profile baselines. The log schema stays the same. Update the manifest pin for this build.
+
 ## 0.7.0 · Administrator automation · DEV candidate
 
 - Verify System records three scoped sources and one frozen packet. Generate the validation packet and standalone change report from that capture and reopen both through Evidence History.

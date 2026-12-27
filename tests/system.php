@@ -43,7 +43,8 @@ if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
         return;
     }
     $first=$post($host);
-    check($view($host)['ready'] && !$view($host)['current'] && !$host->calls,'passive empty system view');
+    $empty=$view($host);
+    check($empty['ready'] && !$empty['current'] && $empty['comparison']===null && !$host->calls,'passive empty system view');
     check($submit($host,['larissa_system'=>[]]+$first)===400,'malformed stamp');
     check($submit($host,['larissa_system'=>str_repeat('0',64)]+$first)===409,'stale selection');
     $host->settings['larissa-api-policy']='Enabled';
@@ -55,7 +56,8 @@ if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
     check(!$host->calls && !$host->queries && !$host->writes,'preflight blocks before probes');
     check($submit($host,$first)===303 && $host->writes===4 && $host->queries===1 && $host->calls===13,
         'one bounded action, three confirmed runs and a frozen packet');
-    $a=$view($host)['current'];
+    $firstView=$view($host);
+    $a=$firstView['current'];
     check($a['review_id']===$host->logs[0]['lr_run'] && $a['id']===$host->logs[3]['lr_run'] &&
         $a['baseline']==='' && $a['total']===65 && $view($host)['candidate']===$a['profile_id'],'first summary and next baseline');
     $dashboard=invoke($host,'dashboard','GET',[],['larissa_run'=>$a['review_id'],'lr_saved'=>$a['id']])[1];
@@ -63,6 +65,11 @@ if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
     check($submit($host,$first)===409 && $submit($host,$post($host))===429 && $host->queries===1,'double submission and cooldown');
     [$status,$original]=$open($host,$a['id']);
     $packet=json_decode($original,true,24,JSON_THROW_ON_ERROR);
+    $firstComparison=$firstView['comparison'];
+    check($a['module']===$packet['runs'][0]['module_version'] && $a['library']===$packet['runs'][0]['library_version']
+        && !$firstComparison['available'] && $firstComparison['previous']==='' && $firstComparison['at']===0
+        && $firstComparison['rule']===$packet['selection']['baseline_rule'] && !$firstComparison['items'],
+        'first capture has saved versions and a baseline reason without inferred changes');
     check($status===200 && $packet['library']['revision']===0 && !$packet['example'] && !$packet['rows'] &&
         $packet['summary']['incomplete'] && !$packet['analysis']['available'],'no automatic demonstration or approval');
     check(array_column($packet['runs'],'kind')===['profile','review','self'] && count($packet['runs'][0]['rows'])===46,
@@ -81,7 +88,9 @@ if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
         'one packet read per export and no live probes or writes');
     $archive->logs[0]['lr_piece1']='tampered';
     check($open($archive,$a['id'])[0]===503,'reject damaged archive');
-    check(!$view($archive)['current'] && !$view($archive)['ready'],'damaged payload cannot supply dashboard totals');
+    $badView=$view($archive);
+    check(!$badView['current'] && !$badView['ready'] && $badView['comparison']===null,
+        'damaged payload cannot supply dashboard totals or comparisons');
     $other=clone $host;
     $other->settings['larissa-site-code']='Other';
     check(!$view($other)['candidate'] && !$view($other)['history'] && $open($other,$a['id'])[0]===422,'site isolation');
@@ -112,11 +121,42 @@ if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
     $lib=end($host->logs)['lr_run'];
     $host->dropOther=true;
     check($submit($host,$post($host))===303,'repeat verification');
-    $b=$view($host)['current'];
+    $secondView=$view($host);
+    $b=$secondView['current'];
     $comparison=json_decode($open($host,$b['id'])[1],true,24,JSON_THROW_ON_ERROR);
     check($b['baseline']===$a['profile_id'] && $comparison['analysis']['available'] &&
         $comparison['analysis']['counts']['regression']===1 && $comparison['library']['id']===$lib &&
         $comparison['rows']['IQ-DB']['status']==='Pass','automatic technical comparison and mapped criterion');
+    $changes=$secondView['comparison'];
+    check($changes['available'] && $changes['counts']===$comparison['analysis']['counts']
+        && $changes['counts']['persistent']>0 && count($changes['items'])===1
+        && $changes['previous']===$comparison['baseline']['redcap_version']
+        && $changes['at']===strtotime($comparison['baseline']['started_utc']),
+        'dashboard change counts include persistent findings and skip unchanged detail');
+    check($changes['items'][0]===['id'=>'profile/OQ-EM1','name'=>'Checkbox selection','group'=>'regression',
+        'before'=>'Pass · Selected codes 1+3, then 1, then none','after'=>'Fail · Selected codes 1, then 1, then none'],
+        'regression details match retained display results');
+    $retained=clone $host;
+    $retained->logs=[end($retained->logs)];
+    check($view($retained)['comparison']===$changes && $retained->logReads===$host->logReads+4 &&
+        $retained->calls===$host->calls && $retained->queries===$host->queries && $retained->writes===$host->writes,
+        'summary survives profile expiry without extra reads, probes or writes');
+    $home=invoke($host,'dashboard')[1];
+    check(str_contains($home,'Potential regression') && str_contains($home,'Checkbox selection') &&
+        str_contains($home,'Persistent findings <b>'.$changes['counts']['persistent'].'</b>') &&
+        str_contains($home,$b['id']) && str_contains($home,$a['id']),'frozen change and recent packet links');
+    capture('system-home.html',$home);
+    if (($GLOBALS['argv'][2]??'')==='target') {
+        $many=clone $host;
+        for ($i=0;$i<4;$i++) {
+            $age($many);
+            check($submit($many,$post($many))===303,'build retained activity');
+        }
+        $history=invoke($many,'dashboard')[1];
+        [$recent,$earlier]=explode('Earlier system packets (1)',$history);
+        check(substr_count($recent,'form="lr-open-ALL"')===5 && substr_count($earlier,'form="lr-open-ALL"')===1 &&
+            str_contains($earlier,$a['id']) && $open($many,$a['id'])[1]===$original,'five newest plus older packet on demand');
+    }
     $age($host);
     check($save($lib,['criteria'=>'Confirm the constant result.']+$req)===200,'second local library');
     $host->db='throw';
@@ -142,6 +182,16 @@ if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
     $repo->append(P\snapshot($env,'quick',false,null));
     $age($upgrade);
     check($view($upgrade)['candidate']===$pre['run_id'],'exclude partial profiles');
+    $mixed=clone $upgrade;
+    $mixed->settings['larissa-target-release']='17.3.4';
+    $mixed->db='throw';
+    $mixed->dropOther=true;
+    check($submit($mixed,$post($mixed))===303,'mixed comparison fixture');
+    $changes=$view($mixed)['comparison'];
+    check(array_column($changes['items'],'group')===['regression','unavailable','policy']
+        && str_contains($changes['items'][2]['after'],'Expected 17.3.4')
+        && str_contains($changes['items'][0]['before'],'Pass') && $changes['previous']==='17.3.4',
+        'prioritize regression and lost evidence before a change in the target');
     foreach ([1,2] as $attempt) {
         check($submit($upgrade,$post($upgrade))===303 && $view($upgrade)['current']['baseline']===$pre['run_id'],
             'pre-change reference retained through retest '.$attempt);

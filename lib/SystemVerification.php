@@ -8,6 +8,7 @@ use RigbysCloud\LarissaExternalModule\Validation\{Archive, EvidenceReader, Libra
 require_once __DIR__.'/../validation/EvidenceReader.php';
 require_once __DIR__.'/../validation/Archive.php';
 require_once __DIR__.'/../validation/Packet.php';
+require_once __DIR__.'/SiteSetup.php';
 
 /** One explicit administrator action. No scheduler, project context or live probes during report replay. */
 final class SystemVerification
@@ -73,21 +74,61 @@ final class SystemVerification
         return compact('stamp','store','revision','baseline','rule','last','raw','policy','index');
     }
 
+    /** Match the frozen change report, including its group order and original baseline. */
+    private static function comparison(array $packet): array
+    {
+        $analysis=$packet['analysis'];
+        $baseline=$packet['baseline'];
+        $groups=array_fill_keys(array_keys($analysis['counts']),[]);
+        foreach ($packet['changes'] as $change) {
+            $group=$change['group'];
+            if ($group==='unchanged' || $group==='persistent') continue;
+            $id=$change['scoped_id'];
+            $name=$change['check_name']??$packet['runs'][0]['rows'][$id]['check_name']
+                ??$baseline['rows'][$id]['check_name']??$id;
+            $before=$change['previous_status'].' · '.$change['previous'];
+            $after=$change['status'].' · '.$change['actual'];
+            if ($group==='policy') {
+                $before.=' · Expected '.$change['previous_expected'];
+                $after.=' · Expected '.$change['expected'];
+            }
+            $groups[$group][]=compact('id','name','group','before','after');
+        }
+        return [
+            'available'=>$analysis['available'],'counts'=>$analysis['counts'],
+            'rule'=>$packet['selection']['baseline_rule'],'previous'=>$baseline['redcap_version']??'',
+            'at'=>$baseline ? strtotime($baseline['started_utc']) : 0,
+            'items'=>array_merge(...array_values($groups))
+        ];
+    }
+
     /** Verify the current packet before showing totals. Older history uses headers until opened. */
     public function overview(bool $blocked): array
     {
-        $state=['ready'=>false,'reason'=>'','stamp'=>'','candidate'=>'','history'=>[],'current'=>null,'saved'=>false];
+        $state=['ready'=>false,'reason'=>'','stamp'=>'','candidate'=>'','history'=>[],'current'=>null,
+            'comparison'=>null,'saved'=>false,'setup'=>null];
         try {
             if (!Library::labelled($this->site)) {
-                $state['reason']='Set the environment and instance alias in module settings to enable system packets.';
+                if ($blocked) throw new \RuntimeException();
+                if (!Facts::version($this->context['redcap'])) {
+                    $state['reason']='A known REDCap release is required to group system evidence.';
+                    return $state;
+                }
+                Facts::servicePolicy($this->module);
+                Facts::requiredExtensions($this->module);
+                $state['setup']=SiteSetup::suggestion($this->site);
                 return $state;
             }
             $archive=new Archive($this->module,$this->site,Archive::PACKET);
             $packets=$archive->recent();
             $state['history']=array_column($packets,'system');
             if ($state['history']) {
-                $archive->load($state['history'][0]['id']);
-                $state['current']=$state['history'][0];
+                $packet=$archive->load($state['history'][0]['id']);
+                $state['comparison']=self::comparison($packet);
+                $state['current']=$state['history'][0]+[
+                    'module'=>$packet['runs'][0]['module_version'],'library'=>$packet['runs'][0]['library_version']
+                ];
+                unset($packet);
             }
             if ($blocked) throw new \RuntimeException();
             if (!Facts::version($this->context['redcap'])) {
@@ -106,15 +147,23 @@ final class SystemVerification
         return $state;
     }
 
-    public function execute(History $history,array $previous,$stamp): array
+    public function execute(History $history,array $previous,$stamp,?SiteSetup $setup=null): array
     {
         if (!Library::labelled($this->site) || !Facts::version($this->context['redcap'])) return ['ok'=>false,'status'=>422];
-        if (!is_string($stamp) || !preg_match('/^[a-f0-9]{64}$/D',$stamp)) return ['ok'=>false,'status'=>400];
+        if (!$setup && (!is_string($stamp) || !preg_match('/^[a-f0-9]{64}$/D',$stamp))) return ['ok'=>false,'status'=>400];
         $archive=new Archive($this->module,$this->site,Archive::PACKET);
         $packets=$archive->recent();
         $plan=$this->plan(true,$packets);
-        if ($stamp!==$plan['stamp']) return ['ok'=>false,'status'=>409];
+        if (!$setup && $stamp!==$plan['stamp']) return ['ok'=>false,'status'=>409];
         if (time()-max($plan['last'],$previous[0]['started']??0)<P\COOLDOWN) return ['ok'=>false,'status'=>429];
+        if ($setup) {
+            // First use can only start a new history. Deliberate reconnection uses native module settings.
+            if ($packets || $plan['revision']!=='' || $plan['raw'] || in_array($this->site,array_column($previous,'site'),true)) {
+                return ['ok'=>false,'status'=>409,'collision'=>true];
+            }
+            if ($setup->context()!==$this->context) return ['ok'=>false,'status'=>409];
+            $setup->save($this->module);
+        }
 
         $store=$plan['store'];
         $library=$plan['revision']===''?Library::initial($this->site):$store->load($plan['revision']);

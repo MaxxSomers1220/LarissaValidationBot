@@ -8,7 +8,7 @@ require_once __DIR__.'/Review.php';
 /** One immutable assessment for all views. No framework, configuration or execution calls. */
 final class Packet
 {
-    private const VERSION='0.7.0';
+    private const VERSION='0.7.1';
     private const FINDING_STATUSES=['Warning','Fail','Error','Not Verified'];
     public const CODES=['VMP','IQ','OQ','PQ','RTM','RISK','VSR','CHG','EVID'];
 

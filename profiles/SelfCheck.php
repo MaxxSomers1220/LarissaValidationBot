@@ -12,7 +12,7 @@ const RELEASE_FILES = [
     'validation/print.css', 'validation/workspace.css',
     'docs/methodology.md','lib/Evidence.php','lib/Download.php',
     'config.json','LarissaExternalModule.php','README.md','dashboard.php','run.php','export.php',
-    'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/SystemVerification.php','lib/Dashboard.php',
+    'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/SiteSetup.php','lib/SystemVerification.php','lib/Dashboard.php',
     'lib/History.php','lib/Legacy.php','lib/Report.php','lib/Review.php','profiles.php',
     'profiles/Console.php','profiles/Library.php','profiles/Report.php','profiles/Runs.php',
     'profiles/Store.php','profiles/SelfCheck.php',

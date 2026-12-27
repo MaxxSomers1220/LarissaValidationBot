@@ -8,7 +8,7 @@ require_once __DIR__.'/Branching.php';
 require_once __DIR__.'/Framework.php';
 require_once __DIR__.'/Functions.php';
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 
 function environment(\RigbysCloud\LarissaExternalModule\LarissaExternalModule $module): array
 {

@@ -6,7 +6,7 @@ namespace ExternalModules {
     abstract class AbstractExternalModule
     {
         public $authenticated = true, $super = true, $pid = null, $enabled = true, $settings = [];
-        public string $db = 'ok', $folder = 'larissa_v0.7.0', $token = 'fixture-only-form-token';
+        public string $db = 'ok', $folder = 'larissa_v0.7.1', $token = 'fixture-only-form-token';
         public int $queries = 0, $reads = 0, $writes = 0;
         public bool $denyStorage = false, $throwAuth = false, $badUrl = false;
         public function isAuthenticated() { if ($this->throwAuth) { throw new \Exception('AUTH_DEBUG_VALUE'); } return $this->authenticated; }

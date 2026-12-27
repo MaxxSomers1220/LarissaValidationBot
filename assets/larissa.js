@@ -80,6 +80,7 @@
             const reply = await bridge.ajax('larissa-run', payload);
             if (reply && reply.ok === true && /^[a-f0-9]{24}$/.test(reply.run)) {
                 home.searchParams.set('larissa_run', reply.run);
+                home.hash = 'lr-individual';
                 location.assign(home.href);
                 return;
             }

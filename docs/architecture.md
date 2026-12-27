@@ -1,4 +1,4 @@
-# Architecture · v0.7.0
+# Architecture · v0.7.1
 
 Larissa runs in a single REDCap installation. The entry class checks authentication, system context, module enablement and super-user status before dispatch. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
 
@@ -10,17 +10,23 @@ The report selector reads each bounded history once. The profile adapter validat
 
 The packet builder indexes the selected check mappings, evidence and technical conflicts once. A requirement or plan edit is assessed before the new snapshot is appended. The revision head and saved payload are checked again during storage. The menu, requirement forms and printable views reuse the same selection and assessment. Request-local caches contain only static definitions or fields from that view. Historical exports read the stored packet without consulting the current check catalogue.
 
+## First-use setup
+
+A dashboard GET reads the labels and suggests a random `Site-` alias with ten hexadecimal digits if the alias is missing. The suggestion is transient. A missing stage requires an explicit choice because the [framework methods](https://github.com/vanderbilt-redcap/external-module-framework-docs/blob/main/methods/README.md#framework-methods) provide no reliable five-stage classification. Neither label is derived from the URL, host, account or project.
+
+**Save and verify system** uses the protected run form. Setup can populate only the missing `larissa-environment` and `larissa-site-code` module settings through `setSystemSetting`. Setup rejects a matching packet, requirements revision or matching site in the loaded dashboard and profile histories. These checks are bounded by the existing retention and query limits. It checks the saved labels before verification. A site with both labels skips setup. Manage existing labels in module settings. Setup writes and evidence events are separate operations. After an interruption check both settings and retained history before retrying.
+
 ## System verification
 
 The dashboard asks `lib/SystemVerification.php` for a bounded plan. It streams validated profile snapshots, reads recent site-specific revision headers and retains only the latest matching candidate during a GET. A digest binds the next action to the review context, profile head, service and extension policy, selected baseline and both archive heads. The controller checks the dashboard head separately. The digest detects stale forms. It carries no authorization.
 
 The explicit POST rebuilds the plan, checks cooldowns, uses one scalar result for both database checks, then confirms dashboard, self and full-profile entries through the existing log adapters. Only retained evidence goes to `Packet::build`. The packet is the fourth and last event. A combined profile has a `system_review` link, so a missing packet excludes it from automatic selection. There is no write transaction spanning the native log events. Successful independent source receipts survive failures.
 
-The dashboard reads packet headers for history and verifies the most recent system packet before displaying its totals. Self-checks use profile history from the same site only. The two report buttons send a site, packet ID and view through the protected reports route. That route reads and verifies one whole packet. It never reselects baselines, executes probes or loads current requirement definitions.
+The dashboard lists the latest five system captures from recent packet headers, with earlier entries available on demand. It verifies the latest packet before displaying its totals and extracts changes from the stored full-profile comparison. The next proposed baseline is separate from that historical reference. Self-checks use profile history from the same site only. The two report buttons send a site, packet ID and view through the protected reports route. That route reads and verifies one whole packet. It never reselects baselines, executes probes or loads current requirement definitions.
 
 ## Verification paths
 
-- The dashboard uses `Checks`, `History` and `Review` for the nine-check cycle. `Report` derives evidence fields from the stored run. Historical review reminders can reflect the current export context.
+- The dashboard’s **Advanced tools** section uses `Checks`, `History` and `Review` for the nine-check cycle. `Report` derives evidence fields from the stored run. Historical review reminders can reflect the current export context.
 - Verification profiles use `Console`, `Runs`, `Library`, `SelfCheck`, `Store` and `Report` in the profiles directory. Module self-verification has its own checks and shares the protected POST, cooldown, history and export path. The log adapter confirms each saved digest by reading the snapshot back. Earlier compatible profile snapshots retain their original export format.
 - `lib/Evidence.php` defines native document metadata, mapping keys, methods and display status. A dashboard ID such as `review/ENV-03` identifies a different check from `profile/ENV-03`. The `self/` prefix identifies module checks. The shared fact identifies overlapping readings across sources.
 

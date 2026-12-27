@@ -136,18 +136,18 @@ final class Dashboard
     {
         if (!$runs && !$state['older'] && !$state['more']) { return ''; }
         $h = [Report::class, 'h'];
-        $out = '<details class="lr-more" id="lr-history"' . ($state['older'] ? ' open' : '') . '><summary>Run history ('
+        $out = '<details class="lr-more" id="lr-history"' . ($state['show_history'] ? ' open' : '') . '><summary>Run history ('
             . count($runs) . ' on this page)</summary>';
         foreach ($runs as $run) {
             $url = Controller::selectedUrl($base, $run['id']);
             $diff = Review::differences($run, $ctx, $state['now']);
             $out .= '<div class="lr-line lr-history"><div><a' . (($selected['id'] ?? '') === $run['id'] ? ' aria-current="page"' : '')
-                . ' href="' . $h($url) . '">' . $h(Report::stamp($run['started']) . ' · ' . self::runLabel($run)) . '</a>'
+                . ' href="' . $h($url) . '#lr-individual">' . $h(Report::stamp($run['started']) . ' · ' . self::runLabel($run)) . '</a>'
                 . '<p class="lr-meta">' . $h($run['site']) . ' · REDCap ' . $h($run['redcap']) . ' · Module ' . $h($run['module'])
                 . ($diff ? ' · Historical evidence' : '') . '</p></div><div class="lr-tags">' . self::counter($run) . '</div></div>';
         }
         $out .= '<div class="lr-line">';
-        if ($state['older']) { $out .= '<a href="' . $h($base) . '#lr-history">Recent history</a>'; }
+        if ($state['older']) { $out .= '<a href="' . $h($base) . (str_contains($base,'?')?'&amp;':'?') . 'lr_recent=1#lr-history">Recent history</a>'; }
         if ($state['more']) {
             $url = $base . (str_contains($base,'?') ? '&' : '?') . 'lr_before=' . $state['more'] . '#lr-history';
             $out .= '<a href="' . $h($url) . '">Older runs</a>';
@@ -162,30 +162,74 @@ final class Dashboard
             . '<path d="' . $path . '"/></svg>';
     }
 
-    /** Both report actions open the same frozen packet. Verify System collects new evidence. */
-    private static function actions(array $urls, array $ctx, array $system, string $token, string $runFields): string
+    private static function header(array $ctx): string
     {
-        $h = [Report::class,'h'];
-        $out = '<div class="lr-tools" role="group" aria-label="System verification and reports">';
-        $verify = self::icon('M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6') . 'Verify System';
-        if ($system['ready']) {
-            $out .= '<form id="lr-system-form" method="post" action="' . $h($urls['run']) . '">'
-                . $runFields . '<input type="hidden" name="larissa_system" value="' . $h($system['stamp']) . '">'
-                . '<button type="submit" class="lr-tool lr-verify" name="larissa_check" value="system">' . $verify . '</button></form>';
+        $out='<header><div class="lr-line lr-brand"><span><b>LARISSA</b> &nbsp; Rigby’s Cloud</span>'
+            .'<span>Control Center</span></div><h2 id="lr-heading">'.Report::h(Evidence::DISPLAY_NAME).'</h2>'
+            .'<dl class="lr-facts" aria-label="System overview">';
+        $site=$ctx['site']===Facts::UNLABELLED?'Setup needed':$ctx['site'];
+        foreach (['Environment'=>$site,'REDCap'=>$ctx['redcap'],'PHP'=>$ctx['php'],'Larissa'=>$ctx['module']] as $label=>$value) {
+            $out.='<div><dt>'.$label.'</dt><dd>'.Report::h($value).'</dd></div>';
+        }
+        return $out.'</dl></header>';
+    }
+
+    private static function setup(array $setup,string $action,string $fields): string
+    {
+        $h=[Report::class,'h'];
+        $out='<section class="lr-card lr-intro"><div class="lr-eyebrow">First run</div>'
+            .'<h3>Set up system verification</h3><p>'.($setup['stage']===''
+                ?'Choose the environment where this installation runs.':'Confirm the alias for this installation.')
+                .' Larissa will save these labels and run the read-only checks.</p>'
+            .'<form id="lr-system-form" method="post" action="'.$h($action).'">'.$fields
+            .'<div class="lr-fields"><label>Environment';
+        if ($setup['stage']!=='') {
+            $out.='<input name="larissa_stage" value="'.$h($setup['stage']).'" readonly>';
         } else {
-            $out .= '<button class="lr-tool lr-verify" type="button" disabled>' . $verify . '</button>';
+            $out.='<select name="larissa_stage" required><option value="" disabled selected>Choose environment</option>';
+            foreach (Facts::STAGES as $stage) $out.='<option value="'.$stage.'">'.$stage.'</option>';
+            $out.='</select>';
         }
-        if ($system['current']) {
-            $out .= self::reportForm($urls, $ctx, $token, 'lr-reports')
-                . '<input type="hidden" name="system_id" value="' . $h($system['current']['id']) . '"></form>';
+        return $out.'</label><label>Instance alias<input name="larissa_alias" value="'.$h($setup['alias']).'"'
+            .' maxlength="24" pattern="[A-Za-z][A-Za-z0-9_\-]{0,23}" autocomplete="off" spellcheck="false"'
+            .' title="Start with a letter. Use up to 24 letters, numbers, underscores or hyphens."'
+            .' aria-describedby="lr-alias-tip" required'.($setup['fixed_alias']?' readonly':'').'></label></div>'
+            .'<p class="lr-meta" id="lr-alias-tip">'.($setup['fixed_alias']?'Your existing alias is preserved.'
+                :'Use the suggested alias or enter a unique, non-sensitive code.').' Give each cloned installation its own labels.</p>'
+            .'<button type="submit" class="lr-tool lr-verify" name="larissa_check" value="setup">'
+            .self::icon(self::SHIELD).'Save and verify system</button></form></section>';
+    }
+
+    private const SHIELD='M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6';
+
+    private static function actions(array $urls,array $ctx,array $system,string $token,string $fields): string
+    {
+        if ($system['setup']) return self::setup($system['setup'],$urls['run'],$fields);
+        $out='';
+        if ($system['reason']!=='') $out.='<p class="lr-notice" role="alert">'.Report::h($system['reason']).'</p>';
+        $verify='';
+        if ($system['ready']) {
+            $verify='<form id="lr-system-form" method="post" action="'.Report::h($urls['run']).'">'.$fields
+                .'<input type="hidden" name="larissa_system" value="'.Report::h($system['stamp']).'">'
+                .'<button type="submit" class="lr-tool lr-verify" name="larissa_check" value="system">'
+                .self::icon(self::SHIELD).'Verify System</button></form>';
         }
-        $submit = $system['current'] ? ' type="submit" form="lr-reports"' : ' type="button" disabled';
-        return $out . '<button class="lr-tool" name="code" value="ALL"' . $submit . '>'
-            . self::icon('M6 3h8l5 5v13H6z M14 3v5h5 M9 12h7 M9 16h7') . 'Generate Validation Packet</button>'
-            . '<button class="lr-tool" name="code" value="CHG"' . $submit . '>'
-            . self::icon('M3 7h17l-4-4 M21 17H4l4 4 M8 11l-5-4 M16 13l5 4') . 'Generate Change Control Report</button>'
-            . '<a class="lr-tool" href="#lr-evidence-history">'
-            . self::icon('M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2') . 'Evidence History</a></div>';
+        if (!$system['current']) {
+            if (!$verify) return $out;
+            return $out.'<section class="lr-card lr-intro"><h3>Ready for system verification</h3>'
+                .'<p>One run saves the evidence for your validation packet and change control report. '
+                .($system['candidate']?'A compatible baseline is available.':'This run will establish a baseline for future comparisons.')
+                .'</p>'.$verify.'</section>';
+        }
+        return $out.self::reportForm($urls,$ctx,$token,'lr-reports')
+            .'<input type="hidden" name="system_id" value="'.Report::h($system['current']['id']).'"></form>'
+            .'<div class="lr-tools" role="group" aria-label="System verification and reports">'.$verify
+            .'<button class="lr-tool" type="submit" name="code" value="ALL" form="lr-reports">'
+            .self::icon('M6 3h8l5 5v13H6z M14 3v5h5 M9 12h7 M9 16h7').'Validation Packet</button>'
+            .'<button class="lr-tool" type="submit" name="code" value="CHG" form="lr-reports">'
+            .self::icon('M3 7h17l-4-4 M21 17H4l4 4 M8 11l-5-4 M16 13l5 4').'Change Control</button>'
+            .'<a class="lr-tool" href="#lr-evidence-history">'
+            .self::icon('M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2').'History</a></div>';
     }
 
     private static function reportForm(array $urls, array $ctx, string $token, string $id, bool $print = true): string
@@ -196,83 +240,92 @@ final class Dashboard
             . '<input type="hidden" name="site" value="' . Report::h($ctx['site']) . '">';
     }
 
-    private static function latest(array $system, array $ctx): string
+    /** This view is always derived from the saved packet. Never mix in later individual checks. */
+    private static function latest(array $system,array $ctx): string
     {
-        $h = [Report::class,'h'];
-        $run = $system['current'];
-        $out = '<section class="lr-latest" aria-label="Latest system verification">';
-        if ($system['reason'] !== '') {
-            $out .= '<p class="lr-notice" role="alert">' . $h($system['reason']) . '</p>';
+        $run=$system['current'];
+        if (!$run) return '';
+        $h=[Report::class,'h'];
+        $out=$system['saved']?'<p role="status" class="lr-confirm">System verification saved. Both reports are ready for review.</p>':'';
+        $out.='<section class="lr-card"><div class="lr-line"><h3>Latest verification</h3>'
+            .'<span class="lr-meta">'.$h(Report::stamp($run['at'])).'</span></div>';
+        if ($run['redcap']!==$ctx['redcap'] || $run['module']!==$ctx['module']) {
+            $out.='<p class="lr-notice">These reports use REDCap '.$h($run['redcap']).' and Larissa '.$h($run['module'])
+                .'. Verify System to capture the current versions.</p>';
         }
-        if (!$run) {
-            $out .= '<h3>No system packet available</h3><p>Verify System runs the full profile, dashboard checks and module checks. '
-                . 'It saves the results together for both reports.</p>';
-        } else {
-            if ($system['saved']) $out .= '<p role="status" class="lr-confirm">System verification saved. Both reports are ready for review.</p>';
-            $out .= '<div class="lr-line"><h3>Latest system verification</h3><span class="lr-meta">'
-                . $h(Report::stamp($run['at'])) . ' · REDCap ' . $h($run['redcap']) . '</span></div>';
-            if ($run['redcap'] !== $ctx['redcap']) {
-                $out .= '<p class="lr-notice">The current REDCap release differs from this saved packet. '
-                    . 'Verify System to collect evidence for the current release.</p>';
-            }
-            $out .= '<div class="lr-tags"><strong>' . (int)$run['total'] . ' check results</strong>';
-            foreach (self::DISPLAY_ORDER as $status) {
-                if (!empty($run['counts'][$status])) $out .= self::chip($status, (int)$run['counts'][$status]);
-            }
-            $out .= '</div><p class="lr-meta">Both reports open this saved packet in a new tab. '
-                . 'Counts include shared observations across checks.</p>';
-            if ($run['baseline'] === '') {
-                $out .= '<p class="lr-notice">Change control shows this run only. Comparison requires an earlier compatible baseline.</p>';
-            }
-            $out .= '<details><summary>Evidence references</summary><p>Packet ID <code>' . $h($run['id'])
-                . '</code> · Full profile <code>' . $h($run['profile_id']) . '</code>'
-                . ($run['baseline'] !== '' ? ' · Baseline <code>' . $h($run['baseline']) . '</code>' : '') . '</p></details>';
+        $out.='<p class="lr-meta">'.$run['total'].' results across the full profile, dashboard and module checks. Some checks share a reading.</p>'
+            .'<div class="lr-metrics">';
+        foreach (['Pass'=>['Passed','pass'],'Observed'=>['Observed','info'],'Warning'=>['Warnings','warn'],
+            'Fail'=>['Failed','fail'],'Error'=>['Errors','fail'],'Not Verified'=>['Not verified','neutral'],
+            'Not Applicable'=>['Not applicable','neutral']] as $status=>[$label,$tone]) {
+            $count=$run['counts'][$status]??0;
+            if ($status==='Not Applicable' && !$count) continue;
+            $out.='<div class="lr-metric lr-'.($count?$tone:'zero').'"><strong>'.$count.'</strong>'.$label.'</div>';
         }
-        if ($system['ready']) {
-            $out .= '<p class="lr-meta">' . ($system['candidate'] !== ''
-                ? 'Next verification baseline · <code>' . $h($system['candidate']) . '</code>'
-                : 'The next verification establishes a baseline.') . '</p>';
-        }
-        return $out . '</section>';
+        $out.='</div><details class="lr-refs"><summary>Evidence references</summary>'
+            .'<p>Packet <code>'.$h($run['id']).'</code> · Profile library '.$h($run['library']).'</p>'
+            .'<p>Full profile <code>'.$h($run['profile_id']).'</code></p>';
+        if ($run['baseline']) $out.='<p>Comparison baseline <code>'.$h($run['baseline']).'</code></p>';
+        if ($system['candidate']) $out.='<p>Next baseline <code>'.$h($system['candidate']).'</code></p>';
+        return $out.'</details>'.self::comparison($system['comparison']).'</section>';
     }
 
-    private static function archive(array $urls, array $ctx, array $system, string $token): string
+    private static function comparison(array $comparison): string
     {
-        $h = [Report::class,'h'];
-        $out = '<section id="lr-evidence-history" tabindex="-1" aria-labelledby="lr-archive-heading">'
-            . '<div class="lr-line"><h3 id="lr-archive-heading">Evidence History</h3><a href="#lr-panel">Back to top ↑</a></div>';
-        if (!$system['history']) {
-            $out .= '<p class="lr-meta">No system packets available for this installation.</p>';
-        } else {
-            // Share one form per format across the history. Only the clicked packet ID is submitted.
-            $actions = ['ALL'=>'Validation packet', 'CHG'=>'Change control', 'json'=>'JSON', 'csv'=>'CSV'];
-            foreach ($actions as $key=>$label) {
-                $print = $key === 'ALL' || $key === 'CHG';
-                $out .= self::reportForm($urls, $ctx, $token, 'lr-open-'.$key, $print)
-                    . '<input type="hidden" name="code" value="' . ($print ? $key : 'ALL') . '">'
-                    . ($print ? '' : '<input type="hidden" name="format" value="' . $key . '">') . '</form>';
-            }
-            $out .= '<p class="lr-meta">Open a report or download the complete packet as structured data.</p>';
-            $visible = 5;
-            $index = 0;
-            foreach ($system['history'] as $item) {
-                if ($index++ === $visible) {
-                    $out .= '<details><summary>Earlier system packets (' . (count($system['history']) - $visible) . ')</summary>';
-                }
-                $id = $h($item['id']);
-                $out .= '<div class="lr-line lr-history"><div><b>' . $h(Report::stamp($item['at'])) . '</b> · REDCap '
-                    . $h($item['redcap']) . '<p class="lr-meta">Packet <code>' . $id . '</code>'
-                    . ($item['baseline'] === '' ? ' · No baseline' : ' · With baseline') . '</p></div><div class="lr-exports">';
-                foreach ($actions as $key=>$label) {
-                    $out .= '<button class="lr-btn" type="submit" name="system_id" form="lr-open-' . $key
-                        . '" value="' . $id . '" aria-label="' . $label . ' for packet ' . $id . '">' . $label . '</button>';
-                }
-                $out .= '</div></div>';
-            }
-            if ($index > $visible) $out .= '</details>';
+        $h=[Report::class,'h'];
+        $out='<section class="lr-comparison"><h3>Changes since baseline</h3>';
+        if (!$comparison['available']) {
+            return $out.'<p class="lr-meta">'.$h($comparison['rule']).' No comparison is available for this capture.</p></section>';
         }
-        return $out . '<nav aria-label="Other retained evidence"><a href="' . $h($urls['profiles']) . '">Profile and module history</a>'
-            . '<a href="' . $h($urls['reports']) . '">Validation Reports and packet history</a></nav></section>';
+        $out.='<p class="lr-meta">Full profile compared with REDCap '.$h($comparison['previous']).' · '
+            .$h(Report::stamp($comparison['at'])).'</p>';
+        $labels=['regression'=>'Potential regression','unavailable'=>'Evidence unavailable','policy'=>'Expectation changed',
+            'scope'=>'Scope or method changed','changed'=>'Reading changed','improved'=>'Improved'];
+        $items=$comparison['items'];
+        $counts=$comparison['counts'];
+        if (!$items) $out.='<p>No changes in comparable checks.</p>';
+        foreach ($items as $index=>$item) {
+            if ($index===3) $out.='<details><summary>More changes ('.(count($items)-3).')</summary>';
+            $tone=match($item['group']) {
+                'regression'=>'fail','unavailable','policy'=>'warn','improved'=>'pass',default=>'neutral'
+            };
+            $out.='<details class="lr-change"><summary><span class="lr-tag lr-'.$tone.'">'
+                .$h($labels[$item['group']]??'Changed').'</span> '.$h($item['name']).'</summary>'
+                .'<p><b>Baseline</b> '.$h($item['before']).'</p><p><b>Current</b> '.$h($item['after']).'</p>'
+                .'<code>'.$h($item['id']).'</code></details>';
+        }
+        if (count($items)>3) $out.='</details>';
+        return $out.'<p class="lr-meta">Changed results <b>'.count($items).'</b> · Persistent findings <b>'
+            .$counts['persistent'].'</b> · Unchanged <b>'.$counts['unchanged'].'</b></p></section>';
+    }
+
+    private static function archive(array $urls,array $ctx,array $system,string $token): string
+    {
+        if (!$system['history']) return '';
+        $out='<section id="lr-evidence-history" tabindex="-1" aria-labelledby="lr-archive-heading">'
+            .'<div class="lr-line"><h3 id="lr-archive-heading">Recent activity</h3><span class="lr-meta">System verifications</span></div>';
+        $actions=['ALL'=>'Packet','CHG'=>'Change control','json'=>'JSON','csv'=>'CSV'];
+        foreach ($actions as $key=>$label) {
+            $print=$key==='ALL' || $key==='CHG';
+            $out.=self::reportForm($urls,$ctx,$token,'lr-open-'.$key,$print)
+                .'<input type="hidden" name="code" value="'.($print?$key:'ALL').'">'
+                .($print?'':'<input type="hidden" name="format" value="'.$key.'">').'</form>';
+        }
+        foreach ($system['history'] as $index=>$item) {
+            if ($index===5) $out.='<details><summary>Earlier system packets ('.(count($system['history'])-5).')</summary>';
+            $id=Report::h($item['id']);
+            $time=Report::h(Report::stamp($item['at']));
+            $out.='<div class="lr-line lr-history"><div><strong>'.$time.'</strong>'
+                .'<p class="lr-meta">REDCap '.Report::h($item['redcap']).' · '.($item['baseline']?'With baseline':'No baseline')
+                .'</p></div><div class="lr-exports">';
+            foreach ($actions as $key=>$label) {
+                $out.='<button class="lr-btn" type="submit" name="system_id" form="lr-open-'.$key
+                    .'" value="'.$id.'" aria-label="'.$label.' for '.$time.'">'.$label.'</button>';
+            }
+            $out.='</div></div>';
+        }
+        if (count($system['history'])>5) $out.='</details>';
+        return $out.'</section>';
     }
 
     public static function render(array $urls, string $token, string $name, array $ctx, array $runs, ?array $selected, array $state): string
@@ -285,37 +338,28 @@ final class Dashboard
         $out = '<link rel="stylesheet" href="' . $h($urls['css']) . '">'
             . '<section class="larissa-panel" id="lr-panel" aria-labelledby="lr-heading" data-bridge="' . $h($name)
             . '" data-home="' . $h($urls['dashboard']) . '">'
-            . '<header><div class="lr-line lr-brand"><span><b>LARISSA</b> &nbsp; Rigby’s Cloud</span>'
-            . '<span>Control Center · ' . $h($ctx['site']) . '</span></div>'
-            . '<div class="lr-line lr-head"><h2 id="lr-heading">' . $h(Evidence::DISPLAY_NAME) . '</h2>'
-            . '<span class="lr-meta">REDCap ' . $h($ctx['redcap']) . ' · PHP ' . $h($ctx['php']) . ' · Larissa ' . $h($ctx['module']) . '</span></div></header>'
+            . self::header($ctx)
             . self::actions($urls, $ctx, $system, $hidden, $runFields)
             . '<div id="lr-feedback" role="status" tabindex="-1" hidden></div>'
             . self::latest($system, $ctx)
+            . self::archive($urls, $ctx, $system, $hidden)
+            . '<details class="lr-advanced" id="lr-advanced"' . ($state['inspect']?' open':'') . '><summary>Advanced tools</summary>'
             . '<nav aria-label="Verification tools"><a href="' . $h($urls['profiles']) . '">Verification profiles and baselines</a>'
             . '<a href="' . $h($urls['requirements']) . '">Validation Requirements</a>'
             . '<a href="' . $h($urls['reports']) . '">Validation Reports</a></nav>'
             . '<div class="lr-help"><details><summary>Quick guide</summary><div class="lr-guide">'
             . '<div><strong>1. Verify System</strong><p>Run the read-only checks once for this installation. Wait ten seconds between full verifications.</p></div>'
             . '<div><strong>2. Generate reports</strong><p>Open the latest packet or change report and print on US Letter or save as PDF.</p></div>'
-            . '<div><strong>3. Review evidence</strong><p>Use Evidence History for earlier packets. Opening reports never starts a new check.</p></div>'
+            . '<div><strong>3. Review evidence</strong><p>Use History for earlier packets. Opening reports never starts a new check.</p></div>'
             . '</div><p>Individual dashboard runs below have a five-second cooldown and leave system packets unchanged.</p></details></div>'
-            . '<div class="lr-line lr-checks"><h3>Dashboard checks</h3>'
+            . '<details id="lr-individual"' . ($state['inspect']?' open':'') . '><summary>Individual checks and dashboard history</summary><div class="lr-line lr-checks"><h3>Dashboard checks</h3>'
             . '<form method="post" action="' . $h($urls['run']) . '" id="larissa-run-form">' . $runFields
             . '<button type="submit" class="lr-btn lr-primary" name="larissa_check" value="all"'
             . ($state['offline'] ? ' disabled' : '') . '>Run all ' . count(Checks::DEFINITIONS) . ' checks</button></form></div>'
             . self::overview($ctx, $state);
         if ($selected) $out .= self::snapshot($selected, $ctx, $state, $urls, $hidden);
         $out .= self::rows($selected, $ctx, $state)
-            . self::archive($urls, $ctx, $system, $hidden)
-            . self::history($urls['dashboard'], $runs, $ctx, $state, $selected)
-            . '<details class="lr-more"><summary>Services requiring separate verification</summary>';
-        foreach ([Evidence::MANUAL=>Checks::MANUAL, Evidence::DOCUMENTARY=>Checks::DOCUMENTARY] as $method=>$items) {
-            $out .= '<h4>' . $h($method) . '</h4><dl>';
-            foreach ($items as $title=>$action) { $out .= '<dt>' . $h($title) . '</dt><dd>' . $h($action) . '</dd>'; }
-            $out .= '</dl>';
-        }
-        return $out . '</details><p class="lr-footer">No project records are accessed. New runs are stored in the REDCap module log. '
-            . Report::NOTICE . '</p></section>';
+            . self::history($urls['dashboard'], $runs, $ctx, $state, $selected);
+        return $out . '</details></details><p class="lr-footer">Read-only checks · Evidence saved in the REDCap module log · For institutional review</p></section>';
     }
 }

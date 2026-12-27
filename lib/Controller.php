@@ -37,12 +37,13 @@ final class Controller
     }
 
     /** Shared request validation for the native form and the single authenticated AJAX action. */
-    public function run(array $params): array
+    public function run(array $params, bool $nativeForm=false): array
     {
         require_once __DIR__.'/History.php';
         require_once __DIR__.'/Review.php';
         $selection = $params['larissa_check'] ?? null;
-        if (!is_string($selection) || (!in_array($selection,['all','system'],true) && !isset(Checks::DEFINITIONS[$selection]))) {
+        $setup=$nativeForm && $selection==='setup';
+        if (!is_string($selection) || (!$setup && !in_array($selection,['all','system'],true) && !isset(Checks::DEFINITIONS[$selection]))) {
             return ['ok'=>false, 'status'=>400];
         }
         try { $ctx = Review::context($this->module); }
@@ -58,10 +59,12 @@ final class Controller
         if ($age !== null && $age >= 0 && $age < History::COOLDOWN) {
             return ['ok'=>false, 'status'=>429];
         }
-        if ($selection==='system') {
+        if ($selection==='system' || $setup) {
             require_once __DIR__.'/SystemVerification.php';
             try {
-                return (new SystemVerification($this->module,$ctx))->execute($history,$runs,$params['larissa_system']??null);
+                $labels=$setup?SiteSetup::requested($ctx,$params):null;
+                $service=new SystemVerification($this->module,$labels?->context()??$ctx);
+                return $service->execute($history,$runs,$params['larissa_system']??null,$labels);
             } catch (\UnexpectedValueException) { return ['ok'=>false,'status'=>422]; }
             catch (\Throwable) { return ['ok'=>false,'status'=>503]; }
         }
@@ -105,6 +108,8 @@ final class Controller
         $system=(new SystemVerification($this->module,$context))->overview($state['offline']);
         $system['saved']=$system['current'] && ($_GET['lr_saved']??null)===$system['current']['id']
             && ($_GET['larissa_run']??null)===$system['current']['review_id'];
+        $state['show_history']=$older || ($_GET['lr_recent']??'')==='1';
+        $state['inspect']=$state['show_history'] || (isset($_GET['larissa_run']) && !$system['saved']);
         $state['system']=$system;
         echo Dashboard::render($urls, $token, $name, $context, $list, $selected, $state);
         echo $script;
@@ -200,23 +205,30 @@ final class Controller
     private function submit(): void
     {
         $base = $this->url('dashboard.php');
-        $reply = $this->run($_POST);
+        $reply = $this->run($_POST,true);
         if (!$reply['ok']) {
-            $system=($_POST['larissa_check']??null)==='system';
+            $setup=($_POST['larissa_check']??null)==='setup';
+            $system=$setup || ($_POST['larissa_check']??null)==='system';
             if ($reply['status'] === 429) { header('Retry-After: ' . ($system?10:History::COOLDOWN)); }
-            self::problem($reply['status'], match ($reply['status']) {
+            $message=match ($reply['status']) {
                 409 => 'The environment, settings or history changed. Reopen the module before starting a run.',
-                422 => 'Check the site labels, release target and review interval in the module settings.',
+                422 => $setup?'Choose an environment and a valid, non-sensitive alias. Keep any existing label unchanged.'
+                    :'Check the site labels, release target and review interval in the module settings.',
                 429 => $system?'Wait ten seconds after the last dashboard or profile run, then reopen the module.'
                     :'Wait five seconds between runs, then return to the module.',
-                503 => $system?'Unable to confirm a complete packet. Individual runs may have been saved. Review the module log before retrying.'
+                503 => $system?'Unable to confirm a complete packet. Labels or individual runs may have been saved. Review the module settings and log before retrying.'
                     :'The module could not confirm the saved evidence. Review the module log before retrying.',
                 default => 'Select an available check.'
-            });
+            };
+            if (!empty($reply['collision'])) {
+                $message='This label already has evidence. Choose another alias or restore the original labels in module settings.';
+            }
+            self::problem($reply['status'],$message);
             return;
         }
         $url=self::selectedUrl($base,$reply['run']);
         if (isset($reply['packet'])) $url.='&lr_saved='.rawurlencode($reply['packet']);
+        else $url.='#lr-individual';
         header('Location: ' . $url, true, 303);
     }
 

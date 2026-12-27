@@ -1,6 +1,6 @@
 # REDCap Validation and Verification
 
-**Rigby’s Cloud · v0.7.0 · Validation evidence and change control**
+**Rigby’s Cloud · v0.7.1 · Validation evidence and change control**
 
 Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**ifecycle **A**ssurance for **R**EDCap **I**ntegrity, **S**ecurity and **S**ystem **A**ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… **L**et’s **A**ctually **R**eview **I**t before **S**omething **S**erious **A**rises. 😉
 
@@ -15,53 +15,65 @@ Larissa is a system-level External Module for one REDCap installation. Use it to
 
 All documents remain **For review**. The institution owns validation, risk acceptance, approval and release. See the [methodology](docs/methodology.md) and [validation model](docs/validation-model.md).
 
+## First use in Control Center
+
+Open **REDCap Validation and Verification**. Larissa reads the installed REDCap, PHP and module versions. When both site labels are already set, go straight to **Verify System**. Otherwise, complete setup on the dashboard.
+
+1. Choose the missing environment from DEV, TEST, UAT, STAGING or PROD. The framework cannot reliably distinguish these stages.
+2. Accept the suggested alias or enter a non-sensitive code. Larissa generates a random alias such as `Site-a2f81409bc` without using the server name. Existing labels stay fixed during setup.
+3. Choose **Save and verify system**. Larissa saves only missing module labels, reads them back and runs verification. Simply opening the dashboard saves nothing.
+
+**Cloned installation?** Change its labels in Larissa’s system settings before use. Identical labels on copies of a database can make unrelated evidence appear to belong to the same installation. Setup stops when it detects evidence under the proposed labels. Choose a new alias or, to reconnect a known installation deliberately, restore its original labels in module settings.
+
 ## Four actions in Control Center
 
 1. **Verify System** runs the nine dashboard checks, ten module checks and 46 full-profile checks together. A single database probe supplies both views. Larissa retains the three runs and one packet, including the current local requirements if any. The 65 scoped results include repeated observations. Requirement coverage is reported separately.
-2. **Generate Validation Packet** opens the latest saved system assessment. Use the browser’s print dialog for US Letter or Save as PDF. A first capture can contain technical evidence alone. With no local criteria the assessment stays incomplete.
-3. **Generate Change Control Report** opens the same assessment at the baseline comparison. A first capture without a comparable run establishes a reference for later checks. No delta is inferred from missing history.
-4. **Evidence History** reopens earlier system packets and their change reports. Use JSON or CSV for structured evidence. **Validation Reports** retains the advanced selectors for individual documents, older IDs and custom scopes.
+2. **Validation Packet** opens the latest saved system assessment. Use the browser’s print dialog for US Letter or Save as PDF. A first capture can contain technical evidence alone. With no local criteria the assessment stays incomplete.
+3. **Change Control** opens the same assessment at the baseline comparison. A first capture without a comparable run establishes a reference for later checks. No delta is inferred from missing history.
+4. **History** shows the five latest system packets. Expand earlier entries to reopen reports or download JSON and CSV. For a retained packet outside the recent window, use its ID in **Validation Reports**.
 
-Both report buttons use the latest retained system packet for the labelled site. The capture date and release identify what was tested. After changing a setting, requirement or software version, choose **Verify System** again to collect new evidence. Reprinting never reruns a check.
+The latest verification summary and both reports use the same saved packet. The change summary compares the full profile against its recorded baseline, which can predate the last run. Check the capture date and versions. Choose **Verify System** after a change to collect fresh evidence. Reprinting never runs checks.
+
+Open **Advanced tools** for the nine individual dashboard checks and their history, verification profiles, requirement mapping and custom reports. Running an individual check leaves the latest system packet unchanged.
 
 ## Installation
 
 Keep the existing `larissa` prefix for settings and log continuity. This update requires a new manifest pin. No database migration, log rewrite or project setup is required. See [migration and rollback](docs/validation-model.md#migration-and-rollback).
 
 1. Confirm the destination is DEV, isolated from production. Export evidence before switching versions and keep the previous folder for rollback. For a new installation confirm the prefix larissa is available.
-2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.7.0/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
+2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.7.1/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
 3. In **Control Center → External Modules → Manage** run Module Security Scanning and review findings before activation. Enable **REDCap Validation and Verification** at system level only. Leave project and all-project enablement off. The author email is a pilot placeholder.
 4. Open **REDCap Validation and Verification** as a system administrator. No external service, project, credential, agent, scheduled task, shell access or PHP worker change is required. Administrator actions write only Larissa settings and evidence. The hosting framework may record normal access logs.
 
 ## System settings
 
-Set an environment and a non-sensitive alias once to enable **Verify System** and local packet history. Individual checks also work before setup. Configure through Larissa’s system settings in Control Center. These settings affect Larissa only.
+Use Larissa’s system settings in Control Center to change existing labels or configure optional expectations. These settings affect Larissa only.
 
 | Setting | Default | Effect |
 |---|---|---|
-| Environment and instance alias | Unspecified | Use DEV, TEST, UAT, STAGING or PROD and an optional non-sensitive code such as NorthLab. Start with a letter and use up to 24 letters, digits, underscores or hyphens. Both appear in evidence. |
+| Environment and instance alias | Unspecified | System packets require both labels. Start an alias with a letter and use up to 24 letters, digits, underscores or hyphens. Both labels appear in evidence. |
 | Expected REDCap release | Detect only | Set an independently agreed three-part version to warn on mismatches. The minimum supported version remains separate. No version is approved automatically. |
 | Review interval | On change | Optionally repeat the dashboard review after 7, 30 or 90 days. No automatic execution. |
 | Required PHP extensions | Observe only | Enter supported names separated by commas, such as curl, json. Missing required extensions produce a warning. Unavailable readings are Not Verified. |
 | API and survey expectations | Observe only | Explicitly require Enabled or Disabled to evaluate a profile flag. These flags do not establish actual service availability. |
 | Manifest SHA-256 | No independent reference | Supply the independently verified digest for this release to check packaged code. See below. |
 
-Use a distinct environment and alias before capturing baselines. After cloning a database change these labels before running Larissa. Operators supply these labels. Two copies with identical settings cannot be distinguished. Never enter hostnames, user names, credentials or identifying data.
+Keep labels unique to the installation. Never enter hostnames, user names, credentials or identifying data.
 
 ## Verify the module
 
-Open **Verification profiles and baselines → Verify module**. This runs ten local checks independent of the dashboard review. A first run without earlier profile evidence normally leaves LAR-008 unverified.
+Open **Advanced tools → Verification profiles and baselines → Verify module**. This runs ten local checks independent of the dashboard review. A first run without earlier profile evidence normally leaves LAR-008 unverified.
 
 For integrity checks LAR-004 and LAR-006, compare the receipt against an independently trusted release source. Enter the second digest (manifest.json, 64 hex digits only) in the module setting. The first digest covers the ZIP. The local reference is only as trustworthy as the administrators who can change the module setting. If a site already sets the optional server variable LARISSA_MANIFEST_SHA256, it takes precedence. Conflicting or malformed digests fail. Update pins for upgrades and restore them on rollback. Without a reference, agreeing bundled hashes remain Not Verified. Investigate mismatches independently before continuing. Runtime checks examine fixed paths. The development bundle also contains an offline verifier for extra files and symlinks.
 
 ## First DEV run
 
-Set both labels and verify the release pin. Choose **Verify System**. Check the four entries in the native module log, open both reports and compare the packet IDs. Wait ten seconds, run again and verify the baseline reference. A first self-check can report missing prior history. If a save fails, review the module log before repeating the action. Preserve partial evidence.
+Verify the release pin before the first capture. Complete dashboard setup or choose **Verify System** on a configured site. Check the four entries in the native module log, open both reports and compare the packet IDs. Wait ten seconds, run again and verify the baseline reference. A first self-check can report missing prior history. If a save fails, review the two site settings and the module log before repeating the action. A label can be saved even if capture fails. Preserve partial evidence.
 
-For individual dashboard and profile tests, use the additional tools below the primary actions.
+For individual dashboard and profile tests, open **Advanced tools**.
 
-1. Open **Quick guide**. Run the release check. A readable release without a target displays **Observed**. A different target produces **Warning**. Restore the intended settings before capturing a baseline.
-2. Wait five seconds, then select **Run all 9 checks**. In **External Modules → View Logs**, reconcile the single verification run with its ID and operator on the dashboard. Under **Run history**, compare JSON, CSV and print view. Repeat for a profile and a self-check.
+1. Run the dashboard release check. A readable release without a target displays **Observed**. A different target produces **Warning**. Restore the intended settings before capturing a baseline.
+2. Wait five seconds, then run all nine dashboard checks. In **External Modules → View Logs**, reconcile the single verification run with its ID and operator on the dashboard. Under **Run history**, compare JSON, CSV and print view. Repeat for a profile and a self-check.
 3. Test the authenticated AJAX action, standard form, CSRF enforcement, session expiry and ordinary-user denial on the actual DEV host. Include saved history and export URLs.
 
 ## What the nine checks cover
@@ -74,11 +86,11 @@ For individual dashboard and profile tests, use the additional tools below the p
 | WEB-01 | PHP's HTTPS signal | A TLS-terminating proxy may yield **Not Verified**. Check browser TLS and trusted proxy configuration separately. |
 | WEB-02 through WEB-04 | PHP defaults for Secure and HttpOnly cookies and the error display setting | Inspect the actual browser cookie and local error handling separately. |
 
-**Pass** applies to the stated criterion. **Warning** calls for review. **Fail** marks a definite mismatch. **Error** means the check could not complete. **Not Verified** indicates missing evidence. **Not Applicable** means a criterion does not apply. **Not run** marks a check absent from the selected snapshot. Service behavior requires independent follow-up.
+**Pass** applies to the stated criterion. **Warning** calls for review. **Fail** marks a definite mismatch. **Error** means the check could not complete. **Not Verified** indicates missing evidence. **Not Applicable** means a criterion does not apply. **Not run** marks a check absent from the selected snapshot. For separate service tests, see [the service checklist](docs/methodology.md#services-requiring-separate-verification).
 
 ## Automated tests and upgrade comparisons
 
-Choose **Verification profiles and baselines → Logic and functional tests → Run profile**. All fourteen checks also run in Operational qualification, Full verification, Pre-upgrade and Post-upgrade.
+Choose **Advanced tools → Verification profiles and baselines → Logic and functional tests → Run profile**. All fourteen checks also run in Operational qualification, Full verification, Pre-upgrade and Post-upgrade.
 
 | Test group | Evidence produced |
 |---|---|
@@ -86,7 +98,7 @@ Choose **Verification profiles and baselines → Logic and functional tests → 
 | REDCap framework functions | The installed External Module Framework processes synthetic checkbox selections, valid and invalid integer inputs, nested HTML display values, field-name sanitization and integer-to-string conversion. |
 | Evidence functions | Larissa exercises its own export and integrity checks, release status logic and upgrade comparisons. |
 
-For an automatic upgrade comparison, capture a fresh **Verify System** packet before upgrading REDCap. Keep the same Larissa build and site labels, then run it again after upgrading. The latest compatible full profile in the recent window becomes the baseline. Repeat tests of that new release retain the earlier release as the reference when available. A fresh **Pre-upgrade** profile starts another comparison cycle. This version adds two definitions, so capture a new baseline after installing Larissa v0.7.0.
+For an automatic upgrade comparison, capture a fresh **Verify System** packet before upgrading REDCap. Keep the same Larissa build and site labels, then run it again after upgrading. The latest compatible full profile in the recent window becomes the baseline. Repeat tests of that new release retain the earlier release as the reference when available. A fresh **Pre-upgrade** profile starts another comparison cycle. Compatible v0.7.0 full profiles remain eligible. Capture a fresh baseline when upgrading from an earlier library.
 
 For a manually selected upgrade comparison, run **Pre-upgrade** and export the run with its 24-character ID. Use the same Larissa build for **Post-upgrade** and choose the full baseline. Rehearse once without changing the host. Both profiles cover 46 definitions, including four deferred services. The profile archive lists the latest 25 runs, including self-checks. **Find run** retrieves older retained IDs. Comparisons require matching site labels, library fingerprint and check revisions.
 
@@ -112,7 +124,7 @@ A manual or documentary result from another change, scope, release or baseline r
 - Each source run writes one native module log entry and checks the saved snapshot before confirming success. The host can record a username, IP address and timestamp automatically. Larissa displays the recorded operator to authorized users when available. Exports omit username and IP. Exports still contain internal software versions and technical information. Handle them under local policy.
 - The checks do not read or change research records. History uses the module log and reads the previous v0.1.0 history setting without rewriting it. Prior runs lack operator information. History availability depends on local log and setting retention. Use approved storage for evidence you need to keep.
 - The dashboard compares site labels, REDCap, PHP, Larissa, the check library, the expected release and the review interval. A mismatch, an unknown REDCap build or elapsed interval calls for a new full run. Earlier results retain the expectations used when captured. Checks run on the node handling the request.
-- The current task list combines the most recent full set with later individual rechecks in the same environment. It considers up to 25 recent native runs plus available legacy entries. If a baseline falls outside this window, run all nine again. Older native pages remain browsable. Change indicators compare the latest available observation for each check in that window.
+- The nine-check task list in **Advanced tools** combines the most recent full set with later individual rechecks in the same environment. It considers up to 25 recent native runs plus available legacy entries. If a baseline falls outside this window, run all nine again. Older native pages remain browsable. Change indicators compare the latest available observation for each check in that window.
 - Use one operator at a time. Dashboard runs use a five-second cooldown and stale-form checks. Profiles use a ten-second cooldown. Verify System waits ten seconds after either type of run. Simultaneous requests can still race. Revision saves reject stale forms. Only one administrator should edit a site’s library or save packets at a time. Formal validation, approval, long-term archiving and tamper protection require separate processes.
 
 ## Development
