@@ -128,6 +128,11 @@ final class Workspace
                 .self::h($this->state['message']).'</p>';
         }
         if (!empty($this->state['archive_only'])) return $out.$this->archive().'</section>';
+        if ($this->reports && !$this->example && $this->state['configured']) {
+            $out .= '<p class="lv-notice">For the latest system packet or change report, open the '
+                .'<a href="'.self::h($urls['dashboard']).'">verification dashboard</a>. '
+                .'Use the options below for custom scopes, individual documents and older revisions.</p>';
+        }
         if ($this->example) {
             $out .= '<p class="lv-caution"><b>Illustrative template only.</b> These 15 examples are unapproved and read-only. '
                 .'Reports use the fictional DEV / DemoLab scenario without host evidence. Return to the local library to create requirements.</p>';
@@ -685,7 +690,8 @@ final class Workspace
                 .$this->form('record', ['report_head'=>$this->state['packets'][0]['id']??''])
                 .'<button>Save packet revision</button></form></section>';
         } else {
-            $out .= '<p class="lv-notice">Save a local requirements library revision before retaining a packet.</p>';
+            $out .= '<p class="lv-notice">Save a local requirements library revision to retain a custom packet. '
+                .'Verify System can retain a technical packet without a library.</p>';
         }
         return $out.$this->archive();
     }
@@ -708,7 +714,8 @@ final class Workspace
         foreach ($this->state['packets'] as $info) {
             $label = 'Rev. '.$info['revision'].' · '.self::date($info['created']);
             $options[$info['id']] = $label.' · '.$info['scope'];
-            $rows .= '<li><b>'.self::h($label).'</b> · '.self::h($info['scope']).' · Library rev. '.(int)$info['library_revision']
+            $library=$info['library_revision']?'Library rev. '.(int)$info['library_revision']:'System evidence only';
+            $rows .= '<li><b>'.self::h($label).'</b> · '.self::h($info['scope']).' · '.$library
                 .'<br>Packet ID <code>'.self::h($info['id']).'</code> · Summary <code>'.self::h($info['document_id']).'</code></li>';
         }
         return '<section class="lv-card"><h3>Packet history</h3><p>Open a saved revision using its original scope and evidence.</p>'

@@ -36,12 +36,14 @@ final class Printer
     private array $mappings = [];
     private array $groups;
     private string $followUp;
+    private bool $systemOnly;
 
     private function __construct(private array $packet)
     {
         $this->rows = $packet['rows'];
         $this->plan = $packet['library']['plan'];
         $this->summary = $packet['summary'];
+        $this->systemOnly = isset($packet['selection']) && !$packet['library']['revision'];
     }
 
     public static function html(array $packet, string $code='ALL'): string
@@ -178,6 +180,34 @@ final class Printer
         return self::e($this->packet['scope'].' · '.($this->packet['category'] ?: 'All categories'));
     }
 
+    private function capture(): string
+    {
+        $selection=$this->packet['selection']??null;
+        if (!$selection) return '';
+        return '<p class="note"><b>'.self::e($selection['source']).'</b> · '.self::date($selection['captured_utc'])
+            .' · '.self::e($selection['baseline_rule']).'</p>';
+    }
+
+    /** The comparison covers only the primary scope, even when other snapshots supply findings. */
+    private function changeSummary(): string
+    {
+        $analysis=$this->packet['analysis']??null;
+        if (!$analysis) return '';
+        if (!$analysis['available']) {
+            return '<p class="unverified"><b>Technical comparison pending.</b> Two retained runs with comparable evidence are required.</p>';
+        }
+        $counts=$analysis['counts'];
+        $compared=array_sum($counts)-$counts['scope']-$counts['policy'];
+        $parts=$compared ? [] : ['No regression trend was assessed'];
+        foreach (['regression'=>'Potential regressions','unavailable'=>'Evidence lost','policy'=>'Target changes',
+            'scope'=>'Scope or method changes','changed'=>'Other changes','improved'=>'Improvements or restored evidence',
+            'persistent'=>'Persistent findings','unchanged'=>'Unchanged'] as $group=>$label) {
+            if ($counts[$group] || ($compared && $group==='regression')) $parts[]=$label.' <b>'.(int)$counts[$group].'</b>';
+        }
+        return '<p class="note"><b>Primary comparison</b> &nbsp;'.implode(' · ',$parts).'</p>'
+            .($analysis['affected'] ? '<p class="note"><b>Requirements mapped to changes</b> '.self::e(implode(', ',$analysis['affected'])).'</p>' : '');
+    }
+
     private function cover(): string
     {
         $p = $this->packet;
@@ -190,19 +220,28 @@ final class Printer
             ? ['Verified'=>$this->summary['verified'],'Not Verified'=>array_count_values(array_column($this->rows, 'status'))['Not Verified'] ?? 0,'Not Run'=>$this->summary['not_run']]
             : ['Requirements verified'=>$this->summary['verified'], 'Unresolved'=>$this->summary['unresolved'],
                 'Of these, Not Run'=>$this->summary['not_run']];
+        if ($this->systemOnly) {
+            $counts=Packet::displayCounts($p['runs']);
+            $metrics=['Checks passed'=>$counts['Pass']??0,'Observed'=>$counts['Observed']??0,
+                'Technical findings'=>count($p['findings']['technical'])];
+        }
         $html .= '<p><b>Scope</b> &nbsp;'.$this->scope().'</p><p class="note"><b>Packet</b> '.self::e($p['id'])
-            .' · Revision '.(int)$p['revision'].' · '.self::date($p['created']).'<br><b>Requirements</b> Revision '
-            .(int)$p['library']['revision'].' · '.self::e($p['library']['id'] ?: 'No saved library').'</p>'
-            .self::stats($metrics);
+            .' · Revision '.(int)$p['revision'].' · '.self::date($p['created']).'<br>'
+            .($this->systemOnly ? '<b>Scope basis</b> System evidence only · '.array_sum($counts).' check results' : '<b>Requirements</b> Revision '
+            .(int)$p['library']['revision'].' · '.self::e($p['library']['id'] ?: 'No saved library')).'</p>'
+            .$this->capture().self::stats($metrics);
         if (isset($p['review'])) {
-            $html.='<aside>'.$this->headline().$this->priorities(true).'</aside>';
+            $html.='<aside>'.$this->headline().($this->systemOnly ? $this->changeSummary() : $this->priorities(true)).'</aside>';
         }
         $register = [];
         foreach (self::TITLES as $code=>$title) {
             $register[] = ['<a href="#'.$code.'">'.$title.'</a>', self::e($p['documents'][$code]), $code];
         }
-        return $html.'<h2>Document register</h2>'.self::table(['Report'=>46,'Document ID'=>43,'Section'=>11], $register)
-            .'<h2>How to read this packet</h2><p>Start with the summary and trace unresolved criteria through the matrix to the qualification records. '
+        $html.='<h2>Document register</h2>'.self::table(['Report'=>46,'Document ID'=>43,'Section'=>11], $register);
+        if ($this->systemOnly) {
+            return $html.'<h2>How to read this packet</h2><p>Start with the summary and check the source readings in the appendix. Counts include repeated readings across the three runs. Observed identifies a technical fact.</p>';
+        }
+        return $html.'<h2>How to read this packet</h2><p>Start with the summary and trace unresolved criteria through the matrix to the qualification records. '
             .'The appendix identifies each source run. The same evidence can appear in several documents. Each requirement counts once.</p>'
             .'<p class="note">Observed identifies a technical fact. Verification of an operational workflow requires separate evidence. Coverage describes the selected scope and cannot establish regulatory compliance.</p>';
     }
@@ -215,7 +254,8 @@ final class Printer
             .'<div class="control"><div><small>Document ID</small>'.self::e($p['documents'][$code]).'</div>'
             .'<div><small>Revision / status</small>'.(int)$p['revision'].' / For review</div>'
             .'<div><small>Environment / instance</small>'.self::e($p['site']).'</div>'
-            .'<div><small>Requirements revision</small>'.(int)$p['library']['revision'].' · '.self::e($p['library']['id'] ?: 'Unsaved').'</div>'
+            .'<div><small>Requirements revision</small>'.($this->systemOnly ? 'System evidence only' :
+                (int)$p['library']['revision'].' · '.self::e($p['library']['id'] ?: 'Unsaved')).'</div>'
             .'<div><small>'.($run ? 'Primary evidence date' : 'Document date').'</small>'.self::date($run['started_utc'] ?? $p['created']).'</div>'
             .'<div><small>'.(isset($p['review'])?'Run · REDCap / Larissa':'REDCap / Larissa').'</small>'.($run ? self::e($run['redcap_version'].' / '.$run['module_version']) : 'No run selected').'</div></div>';
         $sources = [];
@@ -243,6 +283,13 @@ final class Printer
 
     private function masterPlan(): string
     {
+        if ($this->systemOnly) {
+            return '<h2>Automated verification scope</h2>'.$this->capture()
+                .'<p>Larissa captures the installation and configuration readings, runs synthetic logic and function tests and checks the module itself. The packet retains the three source runs together.</p>'
+                .'<h2>Assessment strategy</h2><p>Each automated test uses its recorded target. Observations describe the environment. Where a baseline is available, the primary profile supplies the technical comparison.</p>'
+                .'<h2>Evidence retention</h2><p>The evidence appendix identifies the source runs, readings and limits. The saved packet preserves these results and their expectations for review.</p>'
+                .'<aside>The institution controls intended use, acceptance criteria, responsibilities, maintenance, retention and change approval.</aside>'.$this->review();
+        }
         $plan = $this->plan;
         $controls = [];
         foreach (['responsibilities'=>'Responsibilities','acceptance'=>'Acceptance criteria','maintenance'=>'Maintenance',
@@ -368,6 +415,19 @@ final class Printer
     {
         $area = $this->categories()[$code];
         $tests = $code==='OQ' ? $this->functionalTests('OQ') : '';
+        if ($this->systemOnly && $code==='IQ') {
+            $readings=[];
+            foreach ($this->packet['runs'] as $run) {
+                if ($run['kind']!=='profile') continue;
+                foreach ($run['rows'] as $id=>$e) {
+                    if (empty($e['installation'])) continue;
+                    $readings[]=['<b>'.self::e($e['check_name']??$id).'</b><br>'.self::e($id).'<br>'.self::e($e['verification_method']),
+                        self::e($e['expected']),self::status($e['display_status']).'<br>'.self::e($e['actual']),self::e($e['limitations'])];
+                }
+            }
+            return '<h2>Installation and runtime evidence</h2><p>These readings describe the primary profile. Local installation acceptance remains with the institution.</p>'
+                .self::table(['Check / method'=>24,'Target'=>23,'Result / reading'=>25,'Limitations'=>28],$readings,'compact trace').$this->review();
+        }
         $html = match ($code) {
             'IQ'=>'',
             'OQ'=>$tests ?: '<aside><b>Operational evidence required.</b> Configuration observations cannot establish authentication, roles, audit, signature, survey, API or service behavior. Review the local execution record.</aside>',
@@ -486,6 +546,7 @@ final class Printer
 
     private function coverage(): string
     {
+        if ($this->systemOnly) return '<p class="note">System evidence only. This packet has no local requirements against which to assess coverage.</p>';
         $s = $this->summary;
         return '<p><b>'.(int)$s['applicable'].'</b> applicable · <b>'.(int)$s['verified'].'</b> verified · <b>'.(int)$s['unresolved']
             .'</b> unresolved · '.(int)$s['excluded'].' excluded</p><p class="note">Unresolved includes '.(int)$s['deferred']
@@ -519,6 +580,18 @@ final class Printer
     private function matrix(): string
     {
         $html = $this->coverage();
+        if ($this->systemOnly) {
+            $facts=[];
+            foreach ($this->packet['runs'] as $run) {
+                foreach ($run['rows'] as $e) $facts[$e['fact']][] = self::e($e['scoped_id']).' · '.self::status($e['display_status']);
+            }
+            $shared=[];
+            foreach ($facts as $fact=>$readings) {
+                if (count($readings)>1) $shared[]=[self::e($fact),implode('<br>',$readings)];
+            }
+            return $html.'<h2>Repeated technical facts</h2><p>Each row links the different checks that refer to the same fact. The evidence appendix contains the individual results.</p>'
+                .self::table(['Fact'=>42,'Source checks and results'=>58],$shared,'compact trace').$this->review();
+        }
         if (!$this->rows) return $html.'<p>No requirements selected. Define the scope before evaluating coverage.</p>'.$this->review();
         $rows = [];
         $compactSample=$this->packet['example'] && (!isset($this->packet['review']) || $this->packet['library']['example']);
@@ -654,7 +727,8 @@ final class Printer
         foreach ($findings['technical'] as $e) {
             $mapped = $e['requirements'] ? implode(', ', $e['requirements']) : 'Unmapped';
             $html .= '<p class="gap" style="break-inside:avoid"><b>'.($e['primary'] ? 'Primary' : 'Secondary').' finding</b> · '
-                .self::e($e['scoped_id']).' · '.self::status($e['display_status']).' · '.self::e($mapped);
+                .self::e($e['scoped_id']).(isset($e['check_name']) ? ' · '.self::e($e['check_name']) : '')
+                .' · '.self::status($e['display_status']).($this->systemOnly ? '' : ' · '.self::e($mapped));
             if ($details) {
                 $html .= '<br>Run '.self::e($e['run_id']).' · '.self::e($e['document_id'])
                     .'<br><b>Expected</b> '.self::e($e['expected']).' · <b>Actual</b> '.self::e($e['actual'])
@@ -688,10 +762,17 @@ final class Printer
     private function summaryReport(): string
     {
         $s = $this->summary;
-        $html = '<aside>'.$this->headline(true).'</aside>'.$this->coverage().$this->reviewItems()
+        $html = '<aside>'.$this->headline(true).'</aside>'.$this->capture().$this->coverage().$this->changeSummary()
+            .($this->systemOnly ? '' : $this->reviewItems())
             .'<h2>Activities and verification results</h2>';
         foreach ($this->packet['runs'] as $i=>$run) {
             $html .= '<p><b>E'.($i+1).' · '.self::e($run['profile']).'</b> &nbsp;'.self::counts($run['rows'], 'display_status').'</p>';
+        }
+        if ($this->systemOnly) {
+            return $html.$this->functionalTests('VSR').'<h2>Technical findings</h2>'.$this->technicalFindings(false)
+                .'<p class="note">Review the installation and functional evidence in '.self::e($this->packet['documents']['IQ'])
+                .' and '.self::e($this->packet['documents']['OQ']).'. Local requirements, risk decisions and validation approval remain with the institution.</p>'
+                .$this->review(true);
         }
         $html .= '<p class="note">'.(int)$s['facts'].(isset($this->packet['review']) && $s['facts']===1 ? ' distinct technical fact' : ' distinct technical facts')
             .' linked. Repeated observations do not increase coverage.</p>'
@@ -736,6 +817,11 @@ final class Printer
     private function changeFollowUp(): string
     {
         $p = $this->packet;
+        if ($this->systemOnly) {
+            return '<h2>Impact and follow-up verification</h2>'.$this->coverage()
+                .'<p>Review the changed readings and the open findings. Repeat affected checks after remediation and compare them with the retained baseline. Record impact, approval and closure in the institutional change record.</p>'
+                .$this->review();
+        }
         $html = '<section class="review"><h2>Impact and follow-up verification</h2><p><b>Change</b> '
             .self::input($this->plan['change_reference']).' · '.self::e($p['documents']['CHG']).'</p>'.$this->coverage().'</section>'.$this->reviewItems();
         $requirements = $this->openRequirements();
@@ -767,39 +853,55 @@ final class Printer
         $original = $p['runs'][0]['baseline'] ?? '';
         $missing = $original === '' ? 'No baseline selected' : 'Original baseline unavailable · '.self::e($original);
         $html = '';
-        if (isset($p['findings'])) {
+        if ($this->systemOnly) {
+            $html.='<aside>'.$this->headline().'<br>Current technical findings across all scopes <b>'.count($p['findings']['technical']).'</b></aside>';
+        } elseif (isset($p['findings'])) {
             $html .= '<aside>'.$this->headline().'<br>Unresolved requirements <b>'.(int)$this->summary['unresolved']
                 .'</b> · Current technical findings <b>'.count($p['findings']['technical']).'</b> · Counts can overlap.'.$this->priorities().'</aside>';
         }
-        $html .= '<h2>Change definition</h2>'.self::table(['Field'=>23,'Change record'=>77], [
-            ['Local reference', self::input($this->plan['change_reference'])],
-            ['Baseline', $p['baseline'] ? self::snapshot($p['baseline']) : $missing],
-            ['Comparison', $p['runs'] ? self::snapshot($p['runs'][0]) : 'No comparison run selected'],
-            ['Scope', self::input($this->plan['change_scope'])],
-        ], 'compact');
-        if (isset($p['findings'])) $html .= $this->changeControls();
+        $definition=[];
+        if (!$this->systemOnly) $definition[]=['Local reference', self::input($this->plan['change_reference'])];
+        $definition[]=['Baseline', $p['baseline'] ? self::snapshot($p['baseline']) : $missing];
+        $definition[]=['Comparison', $p['runs'] ? self::snapshot($p['runs'][0]) : 'No comparison run selected'];
+        if (!$this->systemOnly) $definition[]=['Scope', self::input($this->plan['change_scope'])];
+        $html .= $this->capture().$this->changeSummary().'<h2>Change definition</h2>'
+            .self::table(['Field'=>23,'Change record'=>77],$definition,'compact');
+        if (isset($p['findings']) && !$this->systemOnly) $html .= $this->changeControls();
         $html .= $this->functionalTests('CHG');
         $rows = [];
         $unchanged = [];
-        foreach ($p['changes'] as $change) {
+        $persistent = [];
+        $changes=$p['changes'];
+        if (isset($p['analysis'])) {
+            $order=array_flip(array_keys($p['analysis']['counts']));
+            usort($changes,static fn($a,$b)=>$order[$a['group']] <=> $order[$b['group']]);
+        }
+        foreach ($changes as $change) {
             $ids = $change['requirements'];
-            if ($change['comparison'] === 'Unchanged' && $change['previous'] === $change['actual']
+            if (($change['group']??'')==='persistent') {
+                $persistent[]=$change['scoped_id'];
+                continue;
+            }
+            if (($change['group']??'')==='unchanged' || ($change['comparison'] === 'Unchanged' && $change['previous'] === $change['actual']
                 && $change['previous_status'] === $change['status'] && $change['previous_expected'] === $change['expected']
-                && in_array($change['status'], ['Pass','Observed','Not Applicable'], true)) {
+                && in_array($change['status'], ['Pass','Observed','Not Applicable'], true))) {
                 $unchanged[] = $change['scoped_id'];
                 continue;
             }
-            $rows[] = [self::e($change['scoped_id']).'<br>'.($ids ? self::e(implode(', ', $ids)) : 'Unmapped'),
+            $rows[] = [self::e($change['scoped_id']).(isset($change['check_name'])?'<br>'.self::e($change['check_name']):'')
+                .($this->systemOnly ? '' : '<br>'.($ids ? self::e(implode(', ', $ids)) : 'Unmapped')),
                 self::e($change['previous_expected'].' / '.$change['previous']).'<br>'.self::status($change['previous_status']),
                 self::e($change['expected'].' / '.$change['actual']).'<br>'.self::status($change['status']),
-                self::e($change['comparison'])];
+                self::e($change['comparison']).(empty($change['follow_up']) ? '' : '<br>'.self::e($change['follow_up']))];
         }
         $html .= '<h2>Technical observations and potential regressions</h2>'
             .($rows ? self::table(['Check / req.'=>22,'Prior target / actual'=>27,'Current target / actual'=>27,'Interpretation'=>24], $rows, 'compact')
-                : ($unchanged ? '' : '<p>No technical comparison available. A matching baseline and comparison run are required.</p>'))
+                : ($unchanged || $persistent || isset($p['analysis']) ? '' : '<p>No technical comparison available. A matching baseline and comparison run are required.</p>'))
+            .($persistent ? '<p class="note"><b>Unresolved in both</b> '.self::e(implode(', ',$persistent)).'. Review the outstanding findings below and retest.</p>' : '')
             .($unchanged ? '<p class="note"><b>Unchanged</b> '.self::e(implode(', ', $unchanged)).'</p>' : '')
-            .$this->technicalFindings(true)
-            .'<h2>Institutional criteria and mappings</h2>';
+            .$this->technicalFindings(true);
+        if ($this->systemOnly) return $html.$this->changeFollowUp();
+        $html.='<h2>Institutional criteria and mappings</h2>';
         if ($p['previous_library'] === '') {
             $html .= '<p>No previous requirements revision selected. Changes to local criteria have not been evaluated.</p>';
         } else {
@@ -829,7 +931,8 @@ final class Printer
                 .'<p class="note">'.self::snapshot($run).'</p>';
             $rows = [];
             foreach ($run['rows'] as $e) {
-                $rows[] = ['<b>'.self::e($e['scoped_id']).'</b><br>'.self::e($e['requirement_key']).'<br>'.self::date($e['executed_utc']),
+                $rows[] = ['<b>'.self::e($e['scoped_id']).'</b>'.(isset($e['check_name']) ? '<br>'.self::e($e['check_name']) : '')
+                    .'<br>'.self::e($e['requirement_key']).'<br>'.self::date($e['executed_utc']),
                     self::e($e['expected']).'<br><b>'.self::e($e['actual']).'</b>',
                     self::status($e['display_status']).'<br>Raw · '.self::e($e['status']),
                     self::e($e['verification_method']).'<br>'.self::e($e['limitations'] ?: 'No limitation recorded')];

@@ -40,6 +40,8 @@ $boxes=['test_paths___1'=>'1','test_paths___2'=>'0','test_paths___3'=>'1','other
 $firstOnly=array_replace($boxes,['test_paths___3'=>'0']);
 $none=array_replace($firstOnly,['test_paths___1'=>'0']);
 $values=['label'=>'A&B <X>','nested'=>['"ok"',3,true]];
+$numbers=['positive'=>7,'zero'=>0,'negative'=>-12,'text'=>'007','missing'=>null];
+$strings=['positive'=>'7','zero'=>'0','negative'=>'-12','text'=>'007','missing'=>null];
 $valid=[
     'OQ-EM1'=>['getSelectedCheckboxes',[[$boxes,'test_paths'],[$firstOnly,'test_paths'],[$none,'test_paths']],
         static fn($row)=>match ($row) {$boxes=>[3,'1'],$firstOnly=>[1],$none=>[]}],
@@ -47,6 +49,10 @@ $valid=[
         static fn($value)=>match ($value) {7=>7,'42'=>42,0=>0,default=>throw new \InvalidArgumentException('PRIVATE_FIXTURE')}],
     'OQ-EM3'=>['escape',[[$values]],
         static fn()=>['label'=>'A&amp;B &lt;X&gt;','nested'=>['&quot;ok&quot;',3,true]]],
+    'OQ-EM4'=>['sanitizeFieldName',[['QA_path_12'],['Qa- step.2!'],['!.-']],
+        static fn($input)=>preg_replace('/[^A-Za-z0-9_]/','',$input)],
+    'OQ-EM5'=>['convertIntsToStrings',[[$numbers]],
+        static fn($input)=>array_map(static fn($v)=>is_int($v)?(string)$v:$v,$input)],
 ];
 foreach ($valid as $id=>[$method,$inputs,$reply]) {
     $host=new SyntheticFramework($reply);
@@ -82,4 +88,17 @@ frameworkResult('OQ-EM2',$warning,'Error');
 foreach ([$values,['label'=>'A&amp;B &lt;X&gt;','nested'=>['&quot;ok&quot;','3',1]]] as $wrong) {
     frameworkResult('OQ-EM3',new SyntheticFramework(static fn()=>$wrong),'Fail');
 }
-echo "Framework fixtures passed for checkbox selection, integer validation, display encoding and redaction.\n";
+foreach (['OQ-EM4','OQ-EM5'] as $id) {
+    $proxy=new SyntheticFramework(static fn()=>throw new \BadMethodCallException('PRIVATE_FIXTURE'));
+    frameworkResult($id,$proxy,'Not Verified');
+}
+$sanitize=$valid['OQ-EM4'][2];
+foreach (['QA_path_12','Qa- step.2!','!.-'] as $case) {
+    $bad=new SyntheticFramework(static fn($input)=>$input===$case?'PRIVATE_FIXTURE':$sanitize($input));
+    frameworkResult('OQ-EM4',$bad,'Fail');
+}
+foreach ([$numbers,['zero'=>0]+$strings,['negative'=>'12']+$strings,['text'=>'7']+$strings,
+    ['missing'=>'']+$strings,array_values($strings),$strings+['extra'=>'PRIVATE_FIXTURE']] as $wrong) {
+    frameworkResult('OQ-EM5',new SyntheticFramework(static fn()=>$wrong),'Fail');
+}
+echo "Five framework fixtures passed including field name sanitization, integer conversion and redaction.\n";

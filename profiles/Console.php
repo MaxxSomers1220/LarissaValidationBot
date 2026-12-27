@@ -126,7 +126,7 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
 </details>
 <nav><button name="action" value="self" <?=$paused?'disabled':''?>>Verify module</button>10 local checks · independent of the selected baseline</nav>
 <h2>Run verification</h2>
-<p><b>Logic and functional tests</b> · 18 cases across six synthetic branching rules, three REDCap framework checks and three Larissa evidence checks. Operational qualification, full verification and both upgrade profiles include these tests.</p>
+<p><b>Logic and functional tests</b> · 18 cases across six synthetic branching rules, five REDCap framework checks and three Larissa evidence checks. Operational qualification, full verification and both upgrade profiles include these tests.</p>
 <p>Post-upgrade requires a full baseline with matching library and site labels. Earlier evidence with different labels or library definitions remains available for export.</p>
 <nav>
 <?php if ($mock): ?><label>Scenario<br><select name="scenario"><?php foreach (SCENARIOS as $s): ?><option <?=$s===$env['scenario']?'selected':''?>><?=$s?></option><?php endforeach ?></select></label><?php endif ?>

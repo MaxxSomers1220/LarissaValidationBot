@@ -1,4 +1,4 @@
-# Test catalogue · 0.6.1
+# Test catalogue · 0.7.0
 
 IDs are scoped to each table. Some observations overlap. Each mapping key identifies one local check for future requirements mapping. It does not establish coverage or approval.
 
@@ -13,7 +13,7 @@ Optional PHP extensions and API or survey flags are observations until the site 
 | review/ENV-01 | REDCap release | Automated observation or Automated verification | Read the REDCAP_VERSION constant. | Detect release or compare with configured target | A version match does not establish patch status or approval. | LAR-REVIEW-ENV-01 |
 | review/ENV-02 | PHP runtime | Automated verification | Compare PHP_VERSION_ID with the module minimum. | PHP 8.0 or later | This is only the module minimum. Check the REDCap and vendor support policies separately. | LAR-REVIEW-ENV-02 |
 | review/ENV-03 | Time zone | Automated verification | Resolve the active PHP time zone and read the current UTC offset. | A resolvable time zone and offset | Confirm the zone against local policy. This does not test clock synchronization. | LAR-REVIEW-ENV-03 |
-| review/EM-01 | Module identity | Automated verification | Read the directory name through the External Module Framework. | larissa_v0.6.1 | Identifies the running folder only. It does not verify file integrity. | LAR-REVIEW-EM-01 |
+| review/EM-01 | Module identity | Automated verification | Read the directory name through the External Module Framework. | larissa_v0.7.0 | Identifies the running folder only. It does not verify file integrity. | LAR-REVIEW-EM-01 |
 | review/DB-01 | Database connectivity | Automated verification | Run SELECT 1 AS probe through the framework. | One row with the value 1 | No database tables are read. Replication, writes and failover are outside this check. | LAR-REVIEW-DB-01 |
 | review/WEB-01 | HTTPS signal | Automated verification | Inspect only the HTTPS server flag. | HTTPS reported by PHP | A load balancer may terminate TLS upstream. Confirm browser TLS and the trusted proxy configuration separately. | LAR-REVIEW-WEB-01 |
 | review/WEB-02 | Secure cookie setting | Automated verification | Read session.cookie_secure for this request. | Enabled | REDCap or an upstream service may override the cookie. Inspect the delivered cookie separately. | LAR-REVIEW-WEB-02 |
@@ -65,6 +65,8 @@ Optional PHP extensions and API or survey flags are observations until the site 
 | profile/OQ-EM1 | Checkbox selection | Automated verification | getSelectedCheckboxes on test_paths with codes 1+3, 1 only and none | Selected codes 1+3, then 1, then none. Ignore the second field. | Framework extraction from synthetic JSON-array rows | LAR-PROFILE-OQ-EM1 |
 | profile/OQ-EM2 | Integer validation | Automated verification | requireInteger on 7, "42", "4.2", "42x" and 0 | Return integers 7 and 42, reject both invalid strings by exception, then return integer 0. | Framework input validation on five fixed values | LAR-PROFILE-OQ-EM2 |
 | profile/OQ-EM3 | Display encoding | Automated verification | escape on nested synthetic labels containing ampersand, angle brackets and quotes | Both labels HTML-encoded. Preserve nested integer 3 and Boolean true. | Framework HTML encoding of a synthetic array | LAR-PROFILE-OQ-EM3 |
+| profile/OQ-EM4 | Field name sanitization | Automated verification | sanitizeFieldName on "QA_path_12", "Qa- step.2!" and "!.-" | Return QA_path_12, Qastep2 and an empty string, in order. | Framework transformation of synthetic strings only | LAR-PROFILE-OQ-EM4 |
+| profile/OQ-EM5 | Integer to text conversion | Automated verification | convertIntsToStrings on a synthetic row with 7, 0, -12, "007" and null | Return strings "7", "0", "-12", "007" and null with the original keys. | In-memory conversion only, without a database call | LAR-PROFILE-OQ-EM5 |
 | profile/OQ-F01 | Larissa export fidelity | Automated verification | Read back JSON, edit a copy and parse CSV with quotes, a comma and a formula prefix | JSON preserved, Edit rejected, CSV preserved, Formula guarded | One synthetic profile in memory | LAR-PROFILE-OQ-F01 |
 | profile/OQ-F02 | Larissa release status | Automated verification | Classify an untargeted release, a match, a mismatch and a missing release | Observed, Pass, Warning, Not Verified | Synthetic release values and targets | LAR-PROFILE-OQ-F02 |
 | profile/OQ-F03 | Larissa change classification | Automated verification | Compare a failure, a failure under new criteria, recovery and loss of evidence | Regression, Policy changed, Improvement, Unavailable | Paired synthetic profile results | LAR-PROFILE-OQ-F03 |
@@ -79,7 +81,7 @@ Optional PHP extensions and API or survey flags are observations until the site 
 | self/LAR-004 | Release integrity | Automated verification | Compare SHA-256 with pinned manifest | All listed files match | Trust depends on an independently supplied digest and authorized settings access | LAR-SELF-LAR-004 |
 | self/LAR-005 | Configuration | Automated verification | Read module metadata | Expected namespace, framework, dashboard and protected routes | Static checks only | LAR-SELF-LAR-005 |
 | self/LAR-006 | Check library integrity | Automated verification | Verify definition, observation and comparison sources | All library sources match pinned manifest | Does not prove check correctness | LAR-SELF-LAR-006 |
-| self/LAR-007 | Evidence access | Automated verification | Read current profile repository | Successful history query | If storage fails the page returns 503 before execution | LAR-SELF-LAR-007 |
-| self/LAR-008 | Historical checksums | Automated verification | Recompute profile digests | All loaded digests agree | Recent window only. No deletion detection | LAR-SELF-LAR-008 |
+| self/LAR-007 | Evidence access | Automated verification | Read recent profiles for this site | Successful history query | If storage fails the page returns 503 before execution | LAR-SELF-LAR-007 |
+| self/LAR-008 | Historical checksums | Automated verification | Recompute profile digests for this site | All loaded digests agree | Recent window only. No deletion detection | LAR-SELF-LAR-008 |
 | self/LAR-009 | Administrator context | Automated verification | Recheck framework access guard | Authenticated system administrator | Test negative paths separately | LAR-SELF-LAR-009 |
 | self/LAR-010 | Report rendering | Automated verification | Render synthetic evidence in memory | Marker in JSON, CSV and HTML | Download and print require manual checks | LAR-SELF-LAR-010 |

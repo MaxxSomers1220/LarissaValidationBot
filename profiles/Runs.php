@@ -82,7 +82,7 @@ function digest(array $run): string
 
 // Bump the affected revision when evaluator behavior changes without a metadata change.
 const CHECK_REVISIONS = ['ENV-01'=>2, 'ENV-02'=>3, 'ENV-03'=>2, 'ENV-05'=>2, 'CFG-01'=>2, 'CFG-02'=>2, 'SEC-01'=>2, 'SEC-02'=>2, 'SEC-03'=>2,
-    'LAR-003'=>4,'LAR-004'=>4,'LAR-006'=>4];
+    'LAR-003'=>5,'LAR-004'=>5,'LAR-006'=>5,'LAR-007'=>2,'LAR-008'=>2];
 
 function revision(string $id): int
 {

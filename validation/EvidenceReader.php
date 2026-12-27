@@ -128,6 +128,9 @@ final class EvidenceReader
             'baseline'=>($doc['baseline']??'None')==='None'?'':$doc['baseline'],
             'fingerprint'=>$doc['library_fingerprint']??'', 'rows'=>[]
         ];
+        // Freeze IQ membership only for a known catalogue. Saved packets never consult live definitions.
+        $installation=$selected && $kind==='profile' && $run['fingerprint']===P\libraryFingerprint()
+            ? array_fill_keys(P\scope('install'),true) : [];
         foreach ($doc['results']??[] as $row) {
             // The adapters already enforce unique source IDs. Don't let an alias override one.
             $check=$kind==='review'?$row['check_id']:$row['id'];
@@ -150,6 +153,8 @@ final class EvidenceReader
                 'comparison'=>$row['comparison']??'','previous'=>$row['previous']??'',
                 'previous_expected'=>$row['previous_expected']??''
             ];
+            if (isset($row['name'])) $run['rows'][$scoped]['check_name']=$row['name'];
+            if (isset($installation[$check])) $run['rows'][$scoped]['installation']=true;
             // Freeze the procedure with its results. A later release can change the library.
             if (str_starts_with($scoped,'profile/OQ-')) {
                 $run['rows'][$scoped]+=[

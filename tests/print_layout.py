@@ -51,6 +51,7 @@ if __name__ == '__main__':
     parser.add_argument('--change', type=Path)
     parser.add_argument('--rehearsal', type=Path, help='Output directory from tools/rehearsal.php')
     parser.add_argument('--qualification', type=Path, help='Output directory from LARISSA_OQ_PREVIEW')
+    parser.add_argument('--system', type=Path, help='Output directory from LARISSA_SYSTEM_PREVIEW')
     args = parser.parse_args()
     full = check(args.directory / 'packet.html', 13)
     assert 'Validation evidence remains incomplete' in full
@@ -102,3 +103,15 @@ if __name__ == '__main__':
             # Each mapping appears in IQ, RTM and the standalone change register.
             assert text.count(f'profile/LAYOUT-{index:02}-'+'x'*52) == 3, ("Mapping missing", index)
         assert 'Original baseline unavailable' in text and '22dec268f91c40a6b7120041' in text
+    if args.system:
+        for scenario in ('first', 'change', 'retest'):
+            for code in ('ALL', 'CHG'):
+                text = ' '.join(check(args.system / f'{scenario}-{code}.html').split())
+                for marker in ('Fictional offline example', 'Verify System', 'profile/OQ-EM4', 'profile/OQ-EM5'):
+                    assert marker.replace(' ', '') in text.replace(' ', ''), (scenario, code, 'Missing system result', marker)
+                if scenario == 'first':
+                    assert 'No earlier compatible full profile' in text and 'Validation evidence remains incomplete' in text
+                if scenario == 'change':
+                    assert 'Regression' in text and 'profile/OQ-EM1' in text.replace(' ', '')
+                if scenario == 'retest':
+                    assert 'IQ-DB' in text and 'Validation evidence remains incomplete' in text

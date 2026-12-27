@@ -8,9 +8,22 @@ require_once __DIR__.'/Review.php';
 /** One immutable assessment for all views. No framework, configuration or execution calls. */
 final class Packet
 {
-    private const VERSION='0.6.1';
+    private const VERSION='0.7.0';
     private const FINDING_STATUSES=['Warning','Fail','Error','Not Verified'];
     public const CODES=['VMP','IQ','OQ','PQ','RTM','RISK','VSR','CHG','EVID'];
+
+    /** Scoped results include repeated readings. Requirement coverage is assessed separately. */
+    public static function displayCounts(array $runs): array
+    {
+        $counts=[];
+        foreach ($runs as $run) {
+            foreach ($run['rows'] as $row) {
+                $label=$row['display_status'];
+                $counts[$label]=($counts[$label]??0)+1;
+            }
+        }
+        return $counts;
+    }
 
     /** Group executed tests only, including the unmapped ones. Never count these as requirements. */
     public static function testGroups(array $runs): array
@@ -26,7 +39,7 @@ final class Packet
     }
 
     public static function build(array $library,array $runs=[],?array $baseline=null,string $scope='',
-        string $category='All',?array $previousLibrary=null,int $revision=1): array
+        string $category='All',?array $previousLibrary=null,int $revision=1,array $selection=[]): array
     {
         Library::validate($library);
         $site=$library['site'];
@@ -48,7 +61,7 @@ final class Packet
             self::assertRun($baseline,$site);
             $current=$runs[0]??null;
             if (!$current || $baseline['kind']!==$current['kind'] || $baseline['id']===$current['id']
-                || strtotime($baseline['started_utc'])>strtotime($current['started_utc'])
+                || self::time($baseline['started_utc'])>self::time($current['started_utc'])
                 || ($current['baseline']!=='' && $current['baseline']!==$baseline['id'])) {
                 throw new InputError('Select an earlier, distinct baseline from the primary scope. A recorded comparison must use its original baseline.');
             }
@@ -99,20 +112,32 @@ final class Packet
         $summary['facts']=count($facts);
         $summary['unresolved']=count($unresolved);
         $summary['incomplete']=!$summary['applicable'] || $summary['unresolved']>0;
-        $changes=self::changes($runs[0]??null,$baseline,$mapping);
+        [$changes,$analysis]=self::changes($runs[0]??null,$baseline,$mapping);
         $findings=['requirements'=>$unresolved,'technical'=>$technical,
             'comparison_gaps'=>self::comparisonGaps($runs[0]??null,$baseline,$changes)];
         $review=Review::build($library,$rows,$findings,$previousLibrary);
         $criteria_changes=self::criteriaChanges($previousLibrary,$library,$category);
         $previous_library=$previousLibrary['id']??'';
         // Stable identities across formats and previews of the same selections.
-        $id=substr(hash('sha256',json_encode([self::VERSION,$library,$runs,$baseline,$scope,$category,$previous_library,$revision],JSON_THROW_ON_ERROR)),0,24);
+        $identity=[self::VERSION,$library,$runs,$baseline,$scope,$category,$previous_library,$revision];
+        if ($selection) $identity[]=$selection;
+        $id=substr(hash('sha256',json_encode($identity,JSON_THROW_ON_ERROR)),0,24);
         $documents=[];
         foreach (self::CODES as $code) $documents[$code]='LAR-'.($example?'SAMPLE-':'').$code.'-'.$id;
         $created=gmdate('c');
         return ['schema'=>1,'document_status'=>'For review','approval'=>'No approval or release authorization',
             'renderer_version'=>self::VERSION]+compact('id','revision','created','scope','category','site','example',
-            'library','context','runs','baseline','rows','summary','findings','review','changes','documents','previous_library','criteria_changes');
+            'library','context','runs','baseline','rows','summary','findings','review','changes','analysis','documents',
+            'previous_library','criteria_changes')+($selection ? compact('selection') : []);
+    }
+
+    private static function time(string $utc): int
+    {
+        $time=strtotime($utc);
+        if ($time===false || !in_array($utc,[gmdate('Y-m-d\TH:i:s\Z',$time),gmdate('c',$time)],true)) {
+            throw new InputError('A comparison needs two valid UTC run timestamps.');
+        }
+        return $time;
     }
 
     private static function assertRun(array $run,string $site): void
@@ -207,9 +232,10 @@ final class Packet
         if (!$run) return ['No comparison run selected. Technical impact has not been evaluated.'];
         if (!$baseline) return [($run['baseline']!==''
             ? 'Original baseline unavailable · '.$run['baseline'] : 'No baseline selected').'. Changes cannot be assessed.'];
+        if (!$changes) return ['Insufficient retained rows for a technical comparison.'];
         $gaps=[];
         foreach ($changes as $change) {
-            if (in_array($change['comparison'],['Outside current scope','New in scope','Library changed · review comparability'],true)) {
+            if ($change['group']==='scope') {
                 $gaps[]=$change['scoped_id'].' · '.$change['comparison'].'. Assess the impact separately.';
             }
         }
@@ -234,35 +260,69 @@ final class Packet
         return $out;
     }
 
+    /** Each primary check belongs to one group. Ordering sets the review order in the change report. */
+    private const FOLLOW_UP=[
+        'regression'=>'Investigate the changed result and repeat the check.',
+        'unavailable'=>'Restore the evidence source and repeat the check.',
+        'policy'=>'Confirm the target and reassess against the intended criterion.',
+        'scope'=>'Establish a comparable baseline before inferring a trend.',
+        'changed'=>'Review the impact of the changed reading.',
+        'improved'=>'Confirm recovery and disposition of any earlier finding.',
+        'persistent'=>'Review the outstanding finding and retest.',
+        'unchanged'=>''
+    ];
+
+    /** Clock capture is expected to advance. Only ignore that suffix on successful zone readings. */
+    private static function reading(array $row): string
+    {
+        if ($row['scoped_id']!=='profile/ENV-04' || $row['display_status']!=='Pass') return $row['actual'];
+        return preg_replace('/ \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)$/D','',$row['actual']);
+    }
+
+    /** Reconcile the two frozen snapshots. Source comparison labels stay intact on the source rows. */
     private static function changes(?array $run,?array $base,array $mapping): array
     {
-        if (!$run || !$base) return [];
-        $changes=[];
+        $counts=array_fill_keys(array_keys(self::FOLLOW_UP),0);
+        $available=!empty($run['rows']) && !empty($base['rows']);
+        $changes=$affected=[];
+        if (!$available) return [[],compact('available','counts','affected')];
+        $fingerprint=$run['fingerprint']??'';
+        $sameLibrary=$run['library_version']===$base['library_version'];
+        $comparable=$run['kind']==='review' ? $sameLibrary
+            : ($sameLibrary || $run['baseline']===$base['id']) && $fingerprint!=='' && $fingerprint===($base['fingerprint']??'');
+        $rank=['Pass'=>0,'Warning'=>1,'Fail'=>2];
         foreach ($run['rows']+$base['rows'] as $scoped_id=>$row) {
             $new=$run['rows'][$scoped_id]??null; $old=$base['rows'][$scoped_id]??null;
             $actual=$new['actual']??'—'; $previous=$old['actual']??'—';
             $expected=$new['expected']??'—'; $previous_expected=$old['expected']??'—';
             $status=$new['display_status']??'Not Run'; $previous_status=$old['display_status']??'Not Run';
-            $native=$run['baseline']===$base['id'] && !empty($new['comparison']);
-            $unresolved=!in_array($status,['Observed','Pass','Not Applicable'],true);
-            $rank=['Pass'=>0,'Warning'=>1,'Fail'=>2];
-            $comparison=match (true) {
-                !$old=>'New in scope', !$new=>'Outside current scope',
-                $previous_expected!==$expected=>'Policy changed',
-                !$native && ($run['library_version']!==$base['library_version'] ||
-                    ($run['fingerprint']??'')!==($base['fingerprint']??'') ||
-                    ($old['check_revision']??null)!==($new['check_revision']??null))=>'Library changed · review comparability',
-                $native && $new['comparison']!=='Unchanged'=>$new['comparison'],
-                $unresolved && $previous_status===$status && $previous===$actual=>'Unresolved in both',
-                in_array($status,['Error','Not Verified'],true)=>'Unavailable',
-                isset($rank[$status],$rank[$previous_status]) && $rank[$status]>$rank[$previous_status]=>'Regression',
-                $native=>'Unchanged',
-                $previous!==$actual || $status!==$previous_status=>'Changed',
-                default=>'Unchanged'
+            $same=$old && $new && $status===$previous_status && self::reading($old)===self::reading($new);
+            $ranked=isset($rank[$status],$rank[$previous_status]);
+            [$group,$comparison]=match (true) {
+                !$old=>['scope','New in scope'],
+                !$new=>['scope','Outside current scope'],
+                !$comparable || ($old['check_revision']??null)!==($new['check_revision']??null)
+                    || $old['fact']!==$new['fact']=>['scope','Library changed · review comparability'],
+                $previous_expected!==$expected=>['policy','Policy changed'],
+                $old['verification_method']!==$new['verification_method']=>['scope','Verification method changed'],
+                $new['verification_method']==='Not recorded'=>['scope','Verification method unavailable'],
+                $same && in_array($status,self::FINDING_STATUSES,true)=>['persistent','Unresolved in both'],
+                $same=>['unchanged','Unchanged'],
+                in_array($status,['Error','Not Verified'],true)
+                    && in_array($previous_status,['Observed','Pass','Warning','Fail'],true)=>['unavailable','Evidence lost'],
+                $ranked && $rank[$status]>$rank[$previous_status]=>['regression','Regression'],
+                $ranked && $rank[$status]<$rank[$previous_status]=>['improved','Improvement'],
+                in_array($status,['Observed','Pass'],true)
+                    && in_array($previous_status,['Error','Not Verified'],true)=>['improved','Evidence restored'],
+                default=>['changed','Changed']
             };
-            $changes[]=compact('scoped_id','previous','actual','previous_expected','expected','status','previous_status','comparison')
-                +['requirements'=>$mapping[$scoped_id]??[]];
+            ++$counts[$group];
+            $requirements=$mapping[$scoped_id]??[];
+            if ($group!=='unchanged' && $group!=='persistent') $affected+=array_fill_keys($requirements,true);
+            $changes[]=compact('scoped_id','previous','actual','previous_expected','expected','status','previous_status',
+                'comparison','requirements','group')+['follow_up'=>self::FOLLOW_UP[$group]]+array_intersect_key($row,['check_name'=>true]);
         }
-        return $changes;
+        $affected=array_keys($affected);
+        return [$changes,compact('available','counts','affected')];
     }
 }

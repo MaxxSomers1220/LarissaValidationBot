@@ -5,6 +5,39 @@
     const notice = document.getElementById('lr-feedback');
     if (!panel || !form || !notice || form.dataset.bound) return;
 
+    const system = document.getElementById('lr-system-form');
+    const buttons = Array.from(panel.querySelectorAll('button[name="larissa_check"]:not(:disabled)'));
+    let running = false;
+    function message(text) {
+        notice.hidden = false;
+        notice.textContent = text;
+        notice.focus();
+    }
+    function unlock() {
+        running = false;
+        buttons.forEach(button => {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+        });
+    }
+    form.dataset.bound = 'true';
+    // Submit natively. The clicked button supplies larissa_check and must remain enabled.
+    if (system) system.addEventListener('submit', event => {
+        if (running) return event.preventDefault();
+        running = true;
+        buttons.forEach(button => {
+            if (button.form === system) button.setAttribute('aria-busy', 'true');
+            else button.disabled = true;
+        });
+        message('Verifying the system and saving evidence for both reports…');
+    });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) {
+            unlock();
+            notice.hidden = true;
+        }
+    });
+
     // Resolve the framework object without evaluating JS expressions. Unrecognized
     // host syntax leaves the standard CSRF-protected HTML form fully functional.
     const key = (panel.dataset.bridge || '').trim()
@@ -18,15 +51,7 @@
     if (!bridge || typeof bridge.ajax !== 'function') return;
     const home = new URL(panel.dataset.home, location.href);
     if (home.origin !== location.origin) return;
-    form.dataset.bound = 'true';
-    let running = false;
     let manual = false;
-    const buttons = Array.from(panel.querySelectorAll('button[name="larissa_check"]:not(:disabled)'));
-    function message(text) {
-        notice.hidden = false;
-        notice.textContent = text;
-        notice.focus();
-    }
     function recovery(text, fallback) {
         message(text + ' ');
         const link = document.createElement('a');
@@ -37,8 +62,7 @@
             manual = true;
             notice.appendChild(document.createTextNode('. The next run uses a standard form. No automatic retry was sent.'));
         }
-        running = false;
-        buttons.forEach(button => { button.disabled = false; });
+        unlock();
     }
     form.addEventListener('submit', async event => {
         if (manual || !event.submitter) return;

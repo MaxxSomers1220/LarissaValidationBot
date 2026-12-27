@@ -9,7 +9,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 # Fixed release date keeps ZIP timestamps independent of the local checkout.
-RELEASE_DATE = (2026, 12, 26, 0, 0, 0)
+RELEASE_DATE = (2026, 12, 27, 0, 0, 0)
 FILES = (
     "requirements.php", "reports.php", "docs/validation-model.md",
     "validation/Archive.php", "validation/EvidenceReader.php", "validation/Export.php",
@@ -22,7 +22,7 @@ FILES = (
     "config.json", "LarissaExternalModule.php", "README.md", "docs/methodology.md",
     "dashboard.php", "run.php", "export.php",
     "assets/larissa.css", "assets/larissa.js",
-    "lib/Facts.php", "lib/Evidence.php", "lib/Checks.php", "lib/Controller.php", "lib/Dashboard.php", "lib/Download.php",
+    "lib/Facts.php", "lib/Evidence.php", "lib/Checks.php", "lib/Controller.php", "lib/SystemVerification.php", "lib/Dashboard.php", "lib/Download.php",
     "lib/History.php", "lib/Legacy.php", "lib/Report.php", "lib/Review.php",
 )
 VERSION_FIELDS = {

@@ -1,4 +1,4 @@
-# Architecture · v0.6.1
+# Architecture · v0.7.0
 
 Larissa runs in a single REDCap installation. The entry class checks authentication, system context, module enablement and super-user status before dispatch. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
 
@@ -10,6 +10,14 @@ The report selector reads each bounded history once. The profile adapter validat
 
 The packet builder indexes the selected check mappings, evidence and technical conflicts once. A requirement or plan edit is assessed before the new snapshot is appended. The revision head and saved payload are checked again during storage. The menu, requirement forms and printable views reuse the same selection and assessment. Request-local caches contain only static definitions or fields from that view. Historical exports read the stored packet without consulting the current check catalogue.
 
+## System verification
+
+The dashboard asks `lib/SystemVerification.php` for a bounded plan. It streams validated profile snapshots, reads recent site-specific revision headers and retains only the latest matching candidate during a GET. A digest binds the next action to the review context, profile head, service and extension policy, selected baseline and both archive heads. The controller checks the dashboard head separately. The digest detects stale forms. It carries no authorization.
+
+The explicit POST rebuilds the plan, checks cooldowns, uses one scalar result for both database checks, then confirms dashboard, self and full-profile entries through the existing log adapters. Only retained evidence goes to `Packet::build`. The packet is the fourth and last event. A combined profile has a `system_review` link, so a missing packet excludes it from automatic selection. There is no write transaction spanning the native log events. Successful independent source receipts survive failures.
+
+The dashboard reads packet headers for history and verifies the most recent system packet before displaying its totals. Self-checks use profile history from the same site only. The two report buttons send a site, packet ID and view through the protected reports route. That route reads and verifies one whole packet. It never reselects baselines, executes probes or loads current requirement definitions.
+
 ## Verification paths
 
 - The dashboard uses `Checks`, `History` and `Review` for the nine-check cycle. `Report` derives evidence fields from the stored run. Historical review reminders can reflect the current export context.
@@ -18,7 +26,7 @@ The packet builder indexes the selected check mappings, evidence and technical c
 
 ## Automated checks
 
-The profile library registers fixed definitions from `Branching.php`, `Framework.php` and `Functions.php`. Only the authorized profile POST runs their evaluators. The `logic` scope selects the twelve `OQ-` IDs. The operational and full scopes include them automatically. The framework receives in-memory arrays and scalars through the existing host object. Branching rules and expectations live in separate constants. The evaluator accepts only the fixed numeric comparisons and OR combinations in the fixture. Inputs never come from a request, file upload or project.
+The profile library registers fixed definitions from `Branching.php`, `Framework.php` and `Functions.php`. An authorized profile or Verify System POST runs the selected evaluators. The `logic` scope selects the fourteen `OQ-` IDs. The operational and full scopes include them automatically. The framework receives in-memory arrays and scalars through the existing host object. Branching rules and expectations live in separate constants. The evaluator accepts only the fixed numeric comparisons and OR combinations in the fixture. Inputs never come from a request, file upload or project.
 
 The existing profile result carries the procedure, case IDs, expected and actual results, duration and check revision. The packet reader freezes each automated test's name, group and procedure. The report views group those retained rows independently of requirement mappings. Printing and reopening a packet require no evaluator calls. The profile fingerprint includes the registered definitions and check revisions.
 

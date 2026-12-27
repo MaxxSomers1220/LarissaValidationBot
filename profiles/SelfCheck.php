@@ -12,7 +12,7 @@ const RELEASE_FILES = [
     'validation/print.css', 'validation/workspace.css',
     'docs/methodology.md','lib/Evidence.php','lib/Download.php',
     'config.json','LarissaExternalModule.php','README.md','dashboard.php','run.php','export.php',
-    'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/Dashboard.php',
+    'assets/larissa.css','assets/larissa.js','lib/Checks.php','lib/Facts.php','lib/Controller.php','lib/SystemVerification.php','lib/Dashboard.php',
     'lib/History.php','lib/Legacy.php','lib/Report.php','lib/Review.php','profiles.php',
     'profiles/Console.php','profiles/Library.php','profiles/Report.php','profiles/Runs.php',
     'profiles/Store.php','profiles/SelfCheck.php',
@@ -127,9 +127,9 @@ function selfChecks(array $env,bool $mock): array
             }],
         ['Check library integrity','Verify definition, observation and comparison sources','All library sources match pinned manifest','Does not prove check correctness',
             fn()=>integrity(LIBRARY_FILES,false,$host)],
-        ['Evidence access','Read current profile repository','Successful history query','If storage fails the page returns 503 before execution',
+        ['Evidence access','Read recent profiles for this site','Successful history query','If storage fails the page returns 503 before execution',
             fn()=>['Pass',count($runs).' previous snapshots loaded']],
-        ['Historical checksums','Recompute profile digests','All loaded digests agree','Recent window only. No deletion detection',
+        ['Historical checksums','Recompute profile digests for this site','All loaded digests agree','Recent window only. No deletion detection',
             function() use ($runs) {
                 if (!$runs) return ['Not Verified','No prior snapshots'];
                 foreach ($runs as $run) if (digest($run)!==$run['sha256']) return ['Fail','Digest mismatch'];

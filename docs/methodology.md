@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.6.1 · Requirements and validation documentation · DEV candidate**
+**v0.7.0 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
@@ -33,12 +33,20 @@ For work under [21 CFR 11.10(a)](https://www.ecfr.gov/current/title-21/chapter-I
 | Check | What the result establishes |
 |---|---|
 | `profile/OQ-04`, `05`, `09`, `13`, `17`, `18` | The PHP evaluator applies six literal conditions from the Larissa Test v1 synthetic dictionary. The 18 cases cover a yes/no condition, checkbox membership, rounded line total, survey route choice, visit outcome and a three-way OR. Show and hide describe predicate decisions. QA-09-2 expects four units at 25.00 to yield 100.00 and show the high-value field. A strict greater-than comparison fails that case. |
-| `profile/OQ-EM1` through `EM3` | The installed [External Module Framework](https://github.com/vanderbilt-redcap/external-module-framework-docs/blob/main/methods/README.md) extracts the selected codes while ignoring a second field, validates integers and encodes nested display values. The integer test checks valid conversions on either side of two expected rejection exceptions. |
+| `profile/OQ-EM1` through `EM5` | The installed [External Module Framework](https://github.com/vanderbilt-redcap/external-module-framework-docs/blob/main/methods/README.md) extracts the selected codes while ignoring a second field, validates integers, encodes nested display values, removes disallowed field-name characters and converts integer values to strings while preserving a numeric-looking string and null. The integer test checks valid conversions on either side of two expected rejection exceptions. |
 | `profile/OQ-F01` through `F03` | Larissa processes a synthetic result through JSON and CSV, rejects an edited copy, protects a formula-like cell and checks the classification of release readings and baseline changes. |
 
 A group counts checks. Each branching check passes only if all its cases match. The Operational Qualification document shows each calculation or rule and decision. The summary and change report use the same source rows. The change report compares the primary profile only. Select both runs from the same test library to assess a regression. An error or unavailable method remains a separate finding.
 
 The site can associate the results with a local requirement as **Supporting only**. This preserves the distinction between evaluating a rule, exercising a framework function and accepting a configured research workflow. A result concerns only the named input and execution method.
+
+## Interpret the automatic capture
+
+**Verify System** records three sources from one explicit request. Report totals count 65 scoped results. The full profile supplies the technical comparison, dashboard readings supply a second view of selected facts, and self-checks concern Larissa. A shared database query is a single observation. The comparison uses the full profile only. An earlier library is compared when it was frozen in the selected baseline packet and the current revision is newer.
+
+Read the comparison groups separately. A worse comparable ranked result indicates a potential regression. A new error or missing observation indicates unavailable evidence. Policy changes, changes in method or scope, and ordinary reading changes have their own groups. An unchanged negative finding is still outstanding. Conditions that improve still need review. The timestamp suffix on a successful time zone observation changes by design. A baseline comparison identifies differences between captures and cannot identify the code change that caused them.
+
+A first run, unknown reference or changed profile library can leave the comparison unavailable. A packet without institutional requirements reports the automated evidence and keeps validation incomplete. The institution determines intended use, acceptance, risk and disposition.
 
 ## Keep three questions separate
 

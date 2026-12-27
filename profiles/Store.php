@@ -3,6 +3,8 @@ namespace RigbysCloud\LarissaExternalModule\Profiles;
 use RigbysCloud\LarissaExternalModule\Evidence;
 require_once __DIR__.'/Runs.php';
 
+const COOLDOWN=10;
+
 interface Repository
 {
     public function transaction(callable $action,string $lookup=''): array;
@@ -43,10 +45,10 @@ function record(array $state,array $env,string $profile,bool $mock,string $refer
     if (!empty($state['damaged'])) throw new \RuntimeException('Profile history needs review.');
     $runs=$state['runs']??[];
     if ($reference!=='' && !isset($runs[$reference])) throw new \InvalidArgumentException();
-    if (time()-($state['last']??0)<10) throw new \OverflowException();
+    if (time()-($state['last']??0)<COOLDOWN) throw new \OverflowException();
     if ($profile==='self') {
         $reference='';
-        $env['history']=$runs;
+        $env['history']=array_filter($runs,static fn($run)=>($run['site']??null)===($env['site']??null));
     }
     $run=snapshot($env,$profile,$mock,$runs[$reference]??null);
     return ['last'=>time(),'runs'=>array_slice([$run['run_id']=>$run]+$runs,0,$limit,true)];
@@ -127,7 +129,14 @@ final class LogRepository implements Repository
         $next=$action($state);
         if ($next===$state) return $state;
         if ($state['damaged']) throw new \RuntimeException('Profile history needs review.');
-        $run=reset($next['runs']);
+        $this->append(reset($next['runs']));
+        return $next;
+    }
+
+    /** Persist one prepared snapshot and confirm the exact EM receipt. */
+    public function append(array $run): void
+    {
+        if (!validProfileRun($run,$run['run_id'],false)) throw new \RuntimeException('Invalid profile');
         $payload=json_encode($run,JSON_THROW_ON_ERROR);
         if (strlen($payload)>60000) throw new \RuntimeException('Profile too large');
         $receipt=$this->module->log(self::EVENT,['lr_run'=>$run['run_id'],'lr_evidence'=>$payload]);
@@ -135,6 +144,5 @@ final class LogRepository implements Repository
             ($this->find($run['run_id'],(int)$receipt)['sha256']??null)!==$run['sha256']) {
             throw new \RuntimeException('Unconfirmed profile');
         }
-        return $next;
     }
 }

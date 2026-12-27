@@ -40,6 +40,18 @@ final class QualificationHost extends LarissaExternalModule
         });
         return $values;
     }
+
+    public function sanitizeFieldName(string $input): string
+    {
+        ++$this->calls;
+        return preg_replace('/[^A-Za-z0-9_]/','',$input);
+    }
+
+    public function convertIntsToStrings(array $row): array
+    {
+        ++$this->calls;
+        return array_map(static fn($v)=>is_int($v)?(string)$v:$v,$row);
+    }
 }
 
 $oq=new QualificationHost();
@@ -60,13 +72,13 @@ check(invoke($oq,'profiles','POST',$start,['pid'=>'7'])[0]===403,'project logic 
 check(invoke($oq,'profiles','POST',['action'=>'OQ-EM1'])[0]===403,'individual token required');
 check(invoke($oq,'profiles','GET')[0]===200 && !$oq->calls && !$oq->queries && !$oq->writes,'passive profile catalogue');
 [$status,$html]=invoke($oq,'profiles','POST',$start+['rule'=>'IGNORED_FIXTURE','expected'=>'IGNORE']);
-check($status===200 && str_contains($html,'Logic and functional tests') && $oq->calls===9 &&
+check($status===200 && str_contains($html,'Logic and functional tests') && $oq->calls===13 &&
     !$oq->queries && $oq->writes===1,'bounded execution on explicit request');
 $before=json_decode($oq->logs[0]['lr_evidence'],true,16,JSON_THROW_ON_ERROR);
-check(count($before['results'])===12 && array_unique(array_column($before['results'],'status'))===['Pass']
-    && !str_contains($oq->logs[0]['lr_evidence'],'IGNORED_FIXTURE'),'twelve fixed checks');
+check(count($before['results'])===14 && array_unique(array_column($before['results'],'status'))===['Pass']
+    && !str_contains($oq->logs[0]['lr_evidence'],'IGNORED_FIXTURE'),'fourteen fixed checks');
 check(str_contains(invoke($oq,'profiles','POST',$token+['action'=>'OQ-EM1'])[1],'Wait ten') &&
-    $oq->calls===9 && $oq->writes===1,'individual checks share cooldown');
+    $oq->calls===13 && $oq->writes===1,'individual checks share cooldown');
 $before['executed']=gmdate('c',time()-60);
 $before['started_utc']=gmdate('Y-m-d\TH:i:s\Z',time()-60);
 $before['sha256']=P\digest($before);
@@ -76,8 +88,8 @@ $oq->dropOther=true;
 invoke($oq,'profiles','POST',$start+['base'=>$before['run_id']]);
 $after=json_decode($oq->logs[1]['lr_evidence'],true,16,JSON_THROW_ON_ERROR);
 $change=array_column($after['results'],'comparison','id');
-check($oq->calls===18 && $oq->writes===2 && !$oq->queries && $change['OQ-EM1']==='Regression'
-    && count(array_filter($change,static fn($label)=>$label==='Unchanged'))===11,'one simulated checkbox regression');
+check($oq->calls===26 && $oq->writes===2 && !$oq->queries && $change['OQ-EM1']==='Regression'
+    && count(array_filter($change,static fn($label)=>$label==='Unchanged'))===13,'one simulated checkbox regression');
 
 $post=$token+['site'=>$site,'runs'=>['profile/'.$after['run_id']],'primary'=>'profile'];
 $view=static fn(string $action,array $args=[])=>invoke($oq,'reports','POST',['action'=>$action]+$args+$post);
@@ -93,6 +105,11 @@ check($status===200 && $assessed['baseline']['id']===$before['run_id'] && $asses
     'actual test findings separate from requirements');
 check($threshold['test_group']==='Branching logic' && str_contains($threshold['test_procedure'],'[total_cost] >= 100')
     && str_contains($threshold['actual'],'QA-09-2 100.00 show') && $threshold['check_revision']==='1','frozen threshold and method');
+foreach (['OQ-EM4'=>'sanitizeFieldName','OQ-EM5'=>'convertIntsToStrings'] as $id=>$method) {
+    $row=$run['rows']['profile/'.$id];
+    check($row['test_group']==='REDCap framework functions' && str_contains($row['test_procedure'],$method)
+        && $row['check_revision']==='1' && $row['status']==='Pass','frozen native procedure '.$id);
+}
 foreach (['ALL','OQ','CHG','VSR'] as $code) {
     [$status,$html]=$view('preview',['code'=>$code]);
     check($status===200 && str_contains($html,'Logic and functional tests') && str_contains($html,'profile/OQ-09')
@@ -123,10 +140,11 @@ $frozen=$oq->logs[3]['lr_run'];
 $oq->logs=array_slice($oq->logs,2);
 foreach (['html','json','csv'] as $format) {
     [$status,$body]=$view('saved',['format'=>$format,'packet_id'=>$frozen,'code'=>'OQ']);
-    check($status===200 && str_contains($body,'QA-09-2 100.00 show') && str_contains($body,'getSelectedCheckboxes'),
+    check($status===200 && str_contains($body,'QA-09-2 100.00 show') && str_contains($body,'getSelectedCheckboxes')
+        && str_contains($body,'sanitizeFieldName') && str_contains($body,'convertIntsToStrings'),
         'independent saved evidence '.$format);
 }
-check($oq->calls===18 && $oq->writes===4 && !$oq->queries,'report generation and replay never ran probes');
+check($oq->calls===26 && $oq->writes===4 && !$oq->queries,'report generation and replay never ran probes');
 
 // Optional print specimen. Only the fictional host above supplies evidence.
 if ($dir=getenv('LARISSA_OQ_PREVIEW')) {

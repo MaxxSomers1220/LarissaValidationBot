@@ -111,7 +111,7 @@ final class Library
             if (strlen($value)>1024) throw new InputError('The reference list is too long.');
             $value = trim($value)==='' ? [] : explode(',', $value);
         }
-        if (!is_array($value) || array_values($value)!==$value || count($value)>($checks ? 63 : 16)) {
+        if (!is_array($value) || array_values($value)!==$value || count($value)>($checks ? 65 : 16)) {
             throw new InputError('Use a bounded list of scoped checks or up to 16 local reference IDs.');
         }
         $pattern = $checks

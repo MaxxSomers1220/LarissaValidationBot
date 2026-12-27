@@ -28,6 +28,18 @@ final class Framework
                 'Both labels HTML-encoded. Preserve nested integer 3 and Boolean true.',
                 'Framework HTML encoding of a synthetic array',
                 static fn($host)=>self::encoding($host)],
+            'OQ-EM4'=>['host','Field name sanitization',$group,
+                'Preserve allowed characters and remove punctuation and spaces',
+                'sanitizeFieldName on "QA_path_12", "Qa- step.2!" and "!.-"',
+                'Return QA_path_12, Qastep2 and an empty string, in order.',
+                'Framework transformation of synthetic strings only',
+                static fn($host)=>self::fieldNames($host)],
+            'OQ-EM5'=>['host','Integer to text conversion',$group,
+                'Convert signed and zero integers while preserving text and missing values',
+                'convertIntsToStrings on a synthetic row with 7, 0, -12, "007" and null',
+                'Return strings "7", "0", "-12", "007" and null with the original keys.',
+                'In-memory conversion only, without a database call',
+                static fn($host)=>self::integerStrings($host)],
         ];
     }
 
@@ -88,5 +100,34 @@ final class Framework
         return $encoded===['label'=>'A&amp;B &lt;X&gt;','nested'=>['&quot;ok&quot;',3,true]]
             ? ['Pass','Both labels encoded, integer 3 and Boolean true preserved']
             : ['Fail','Encoded values or structure differed'];
+    }
+
+    private static function fieldNames(?object $host): array
+    {
+        if (!$host || !is_callable([$host,'sanitizeFieldName'])) return self::UNAVAILABLE;
+        $cases=['QA_path_12'=>'QA_path_12','Qa- step.2!'=>'Qastep2','!.-'=>''];
+        $outcomes=[];
+        foreach ($cases as $input=>$expected) {
+            // The module's __call proxy can advertise a method missing from the installed framework.
+            try { $actual=$host->sanitizeFieldName($input); }
+            catch (\BadMethodCallException) { return self::UNAVAILABLE; }
+            if ($actual===null) return self::UNAVAILABLE;
+            // Never record a returned value from the host.
+            $outcomes[]=$actual===$expected ? ($expected===''?'empty string':$expected) : 'mismatch';
+        }
+        return [in_array('mismatch',$outcomes,true)?'Fail':'Pass','In order · '.implode(', ',$outcomes)];
+    }
+
+    private static function integerStrings(?object $host): array
+    {
+        if (!$host || !is_callable([$host,'convertIntsToStrings'])) return self::UNAVAILABLE;
+        $row=['positive'=>7,'zero'=>0,'negative'=>-12,'text'=>'007','missing'=>null];
+        try { $converted=$host->convertIntsToStrings($row); }
+        catch (\BadMethodCallException) { return self::UNAVAILABLE; }
+        if ($converted===null) return self::UNAVAILABLE;
+        $expected=['positive'=>'7','zero'=>'0','negative'=>'-12','text'=>'007','missing'=>null];
+        return $converted===$expected
+            ? ['Pass','All three integers converted to text. Keys, "007" and null preserved.']
+            : ['Fail','Row keys, values or types differed'];
     }
 }

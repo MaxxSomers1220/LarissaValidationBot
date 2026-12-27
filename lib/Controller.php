@@ -42,7 +42,7 @@ final class Controller
         require_once __DIR__.'/History.php';
         require_once __DIR__.'/Review.php';
         $selection = $params['larissa_check'] ?? null;
-        if (!is_string($selection) || ($selection !== 'all' && !isset(Checks::DEFINITIONS[$selection]))) {
+        if (!is_string($selection) || (!in_array($selection,['all','system'],true) && !isset(Checks::DEFINITIONS[$selection]))) {
             return ['ok'=>false, 'status'=>400];
         }
         try { $ctx = Review::context($this->module); }
@@ -57,6 +57,13 @@ final class Controller
         $age = $runs ? time() - $runs[0]['started'] : null;
         if ($age !== null && $age >= 0 && $age < History::COOLDOWN) {
             return ['ok'=>false, 'status'=>429];
+        }
+        if ($selection==='system') {
+            require_once __DIR__.'/SystemVerification.php';
+            try {
+                return (new SystemVerification($this->module,$ctx))->execute($history,$runs,$params['larissa_system']??null);
+            } catch (\UnexpectedValueException) { return ['ok'=>false,'status'=>422]; }
+            catch (\Throwable) { return ['ok'=>false,'status'=>503]; }
         }
         $run = Checks::execute($this->module, $selection, $ctx);
         try { $history->save($run, $runs); }
@@ -94,6 +101,11 @@ final class Controller
             'older'=>$older, 'more'=>$history->more ? $history->cursor : null,
             'offline'=>$history->offline || $history->incomplete, 'previous'=>$runs[0]['id'] ?? 'empty', 'now'=>$now
         ];
+        require_once __DIR__.'/SystemVerification.php';
+        $system=(new SystemVerification($this->module,$context))->overview($state['offline']);
+        $system['saved']=$system['current'] && ($_GET['lr_saved']??null)===$system['current']['id']
+            && ($_GET['larissa_run']??null)===$system['current']['review_id'];
+        $state['system']=$system;
         echo Dashboard::render($urls, $token, $name, $context, $list, $selected, $state);
         echo $script;
     }
@@ -190,17 +202,22 @@ final class Controller
         $base = $this->url('dashboard.php');
         $reply = $this->run($_POST);
         if (!$reply['ok']) {
-            if ($reply['status'] === 429) { header('Retry-After: ' . History::COOLDOWN); }
+            $system=($_POST['larissa_check']??null)==='system';
+            if ($reply['status'] === 429) { header('Retry-After: ' . ($system?10:History::COOLDOWN)); }
             self::problem($reply['status'], match ($reply['status']) {
                 409 => 'The environment, settings or history changed. Reopen the module before starting a run.',
                 422 => 'Check the site labels, release target and review interval in the module settings.',
-                429 => 'Wait five seconds between runs, then return to the module.',
-                503 => 'The module could not confirm the saved evidence. Review the module log before retrying.',
+                429 => $system?'Wait ten seconds after the last dashboard or profile run, then reopen the module.'
+                    :'Wait five seconds between runs, then return to the module.',
+                503 => $system?'Unable to confirm a complete packet. Individual runs may have been saved. Review the module log before retrying.'
+                    :'The module could not confirm the saved evidence. Review the module log before retrying.',
                 default => 'Select an available check.'
             });
             return;
         }
-        header('Location: ' . self::selectedUrl($base, $reply['run']), true, 303);
+        $url=self::selectedUrl($base,$reply['run']);
+        if (isset($reply['packet'])) $url.='&lr_saved='.rawurlencode($reply['packet']);
+        header('Location: ' . $url, true, 303);
     }
 
     private function export(array $context): void

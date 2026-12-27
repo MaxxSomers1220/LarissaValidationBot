@@ -90,6 +90,14 @@ final class Export
         if (Packet::testGroups($p['runs']) || Packet::testGroups($p['baseline'] ? [$p['baseline']] : [])) {
             $columns=array_merge($columns,['test_group','test_name','test_procedure']);
         }
+        if (isset($p['analysis'])) {
+            $context['comparison_available']=$p['analysis']['available']?'Yes':'No';
+            $columns=array_merge($columns,['change_group','follow_up','check_name','installation']);
+        }
+        if (isset($p['selection'])) {
+            $context+=['selection_source'=>$p['selection']['source'],'baseline_rule'=>$p['selection']['baseline_rule'],
+                'captured_utc'=>$p['selection']['captured_utc']];
+        }
         // Every row has the same packet context and fixed column order.
         $csv=self::cells(array_merge(array_keys($context),$columns))."\r\n";
         $prefix=self::cells($context).',';
@@ -128,7 +136,7 @@ final class Export
         foreach ($p['baseline']['rows']??[] as $e) $emit('baseline',$observation($e));
         foreach ($p['changes'] as $change) {
             $emit('comparison',['affected_requirements'=>$change['requirements'],
-                'expected_at_execution'=>$change['expected']]+$change);
+                'expected_at_execution'=>$change['expected'],'change_group'=>$change['group']??'']+$change);
         }
         foreach ($p['findings']['comparison_gaps']??[] as $detail) $emit('comparison gap',compact('detail'));
         foreach ($p['criteria_changes'] as $detail) $emit('criterion change',compact('detail'));

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace RigbysCloud\LarissaExternalModule\Validation;
 
-use RigbysCloud\LarissaExternalModule\{Evidence, LarissaExternalModule};
+use RigbysCloud\LarissaExternalModule\{Checks, Evidence, Facts, LarissaExternalModule};
 use RuntimeException;
 
 /** Append-only revisions. One bounded EM log event, including all parts, per save. */
@@ -26,7 +26,7 @@ final class Archive
     private function header(array $row): array
     {
         $json=$row['lr_evidence']??null;
-        $meta=is_string($json) && strlen($json)<=2048 ? json_decode($json,true,4) : null;
+        $meta=is_string($json) && strlen($json)<=2048 ? json_decode($json,true,6) : null;
         if (($meta['schema']??0)!==1 || ($meta['site']??null)!==$this->site ||
             ($meta['event']??null)!==$this->event || !Evidence::validId($meta['id']??null) ||
             $meta['id']!==($row['lr_run']??null) || (int)($row['log_id']??0)<1 ||
@@ -37,6 +37,18 @@ final class Archive
             !in_array($meta['codec']??null,['plain','deflate'],true) ||
             !is_string($meta['digest']??null) || !preg_match('/^[a-f0-9]{64}$/D',$meta['digest'])) {
             throw new RuntimeException('Damaged revision metadata.');
+        }
+        if (array_key_exists('system',$meta)) {
+            $s=$meta['system'];
+            $counts=$s['counts']??null;
+            if ($this->event!==self::PACKET || ($s['id']??null)!==$meta['id'] ||
+                !Evidence::validId($s['profile_id']??null) || !Evidence::validId($s['review_id']??null) ||
+                !is_int($s['at']??null) || !Facts::version($s['redcap']??null) || ($s['linked']??null)!==true ||
+                (($s['baseline']??null)!=='' && !Evidence::validId($s['baseline']??null)) ||
+                !is_array($counts) || !$counts || array_diff(array_keys($counts),Checks::STATUSES,['Observed']) ||
+                array_filter($counts,static fn($v)=>!is_int($v) || $v<0) || array_sum($counts)!==($s['total']??null)) {
+                throw new RuntimeException('Damaged system packet summary.');
+            }
         }
         return $meta;
     }
@@ -64,18 +76,37 @@ final class Archive
         $packet=$this->event===self::PACKET;
         $library=$packet?$value['library']:$value;
         Library::validate($library);
-        if ($library['example'] || !$library['revision'] || $library['site']!==$this->site ||
+        $automatic=$packet && ($value['selection']['source']??'')==='Verify System';
+        if ($library['example'] || (!$library['revision'] && !$automatic) || $library['site']!==$this->site ||
             $value['site']!==$this->site || $value['example'] || !Evidence::validId($value['id']) ||
             (!$packet && $value['parent']!==$parent) ||
             ($packet && ($value['schema']!==1 || $value['document_status']!=='For review'))) {
             throw new RuntimeException('Invalid snapshot.');
         }
-        return [
+        $meta=[
             'schema'=>1,'event'=>$this->event,'id'=>$value['id'],'site'=>$this->site,'revision'=>$value['revision'],
             'parent'=>$parent,'created'=>$value['created'],'scope'=>$packet?$value['scope']:$library['plan']['scope'],
             'document_id'=>$packet?$value['documents']['VSR']:'','library_revision'=>$library['revision'],
             'codec'=>$codec,'digest'=>hash('sha256',$json)
         ];
+        if ($automatic) {
+            $runs=$value['runs'];
+            $primary=$runs[0]??[];
+            if (array_column($runs,'kind')!==['profile','review','self'] || count($runs)!==3 ||
+                $primary['profile']!=='Full verification' || $primary['baseline']!==($value['baseline']['id']??'') ||
+                $primary['started_utc']!==$value['selection']['captured_utc']) {
+                throw new RuntimeException('Incomplete system packet.');
+            }
+            foreach ($runs as $run) {
+                if (!$run['rows'] || !Evidence::validId($run['id']) || $run['site']!==$this->site ||
+                    $run['redcap_version']!==$primary['redcap_version']) throw new RuntimeException('Inconsistent system runs.');
+            }
+            $counts=Packet::displayCounts($runs);
+            $meta['system']=['id'=>$value['id'],'profile_id'=>$primary['id'],'review_id'=>$runs[1]['id'],
+                'at'=>strtotime($primary['started_utc']),'redcap'=>$primary['redcap_version'],
+                'baseline'=>$primary['baseline'],'counts'=>$counts,'total'=>array_sum($counts),'linked'=>true];
+        }
+        return $meta;
     }
 
     public function load(string $id,?int $receipt=null): array

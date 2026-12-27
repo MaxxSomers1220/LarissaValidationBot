@@ -54,7 +54,7 @@ final class Portal
             }
         }
         $action=$post?($input['action']??''):'view';
-        $allowed=$page==='requirements'?['view','edit','save','plan']:['view','preview','json','csv','record','saved'];
+        $allowed=$page==='requirements'?['view','edit','save','plan']:['view','preview','json','csv','record','saved','automatic'];
         if (!in_array($action,$allowed,true)) throw new InputError('Unknown validation action.');
         $policy=Facts::policy($this->module);
         $site=$policy['site'];
@@ -66,10 +66,15 @@ final class Portal
         if (!$configured && ($previous!=='' || !in_array($id,['','example'],true) ||
             ($action!=='view' && $id!=='example'))) throw new InputError('Set the environment and instance alias first.');
         $records=$configured?new Archive($this->module,$site,Archive::PACKET):null;
-        if ($action==='saved') {
+        if ($action==='saved' || $action==='automatic') {
             if (!$records) throw new InputError('Identify the site first.');
             // No access to current check definitions, run logs or library required for replay.
-            Export::send($records->load($input['packet_id']??''),$code,$input['format']??'html');
+            $automatic=$action==='automatic';
+            $packet=$records->load($input[$automatic?'system_id':'packet_id']??'');
+            if ($automatic && (($packet['selection']['source']??'')!=='Verify System' || !in_array($code,['ALL','CHG'],true))) {
+                throw new InputError('Choose a retained system packet and a supported report.');
+            }
+            Export::send($packet,$code,$input['format']??'html');
             return;
         }
         $store=$configured?new Archive($this->module,$site,Archive::LIBRARY):null;

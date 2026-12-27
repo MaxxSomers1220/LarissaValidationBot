@@ -1,5 +1,12 @@
 # Release history
 
+## 0.7.0 · Administrator automation · DEV candidate
+
+- Verify System records three scoped sources and one frozen packet. Generate the validation packet and standalone change report from that capture and reopen both through Evidence History.
+- Select compatible full profiles by site and keep the pre-change reference for repeat tests. Separate policy changes, changed readings, regressions, missing evidence, improvements and persistent issues.
+- Add two synthetic framework checks and an independent offline qualification exercise. Capture a new baseline before the next host upgrade because the full profile now contains 46 definitions.
+- Preserve the advanced workspace and earlier evidence. Export v0.7.0 packets before rolling back. See [migration and rollback](docs/validation-model.md#migration-and-rollback).
+
 ## 0.6.1 · Evidence and reporting cleanup · DEV candidate
 
 - Validate profile logs one at a time when selecting evidence. Expand only the requested runs and baseline, and reuse identical dashboard check definitions within the request.

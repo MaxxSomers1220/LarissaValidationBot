@@ -62,7 +62,7 @@ namespace {
     [$code,$view]=invoke($profiles,'profiles','POST',$params);
     check($code===200 && $profiles->writes===1 && str_contains($view,'Pre-upgrade'),'save pre upgrade');
     $snapshot=json_decode($profiles->logs[0]['lr_evidence'],true);
-    check(count($snapshot['results'])===44 && $snapshot['results'][2]['status']==='Pass' && !str_contains($profiles->logs[0]['lr_evidence'],$profiles->token),'profile payload');
+    check(count($snapshot['results'])===46 && $snapshot['results'][2]['status']==='Pass' && !str_contains($profiles->logs[0]['lr_evidence'],$profiles->token),'profile payload');
     check(str_contains(invoke($profiles,'profiles','POST',$params)[1],'Wait ten') && $profiles->writes===1,'profile cooldown');
     check(str_contains(invoke($profiles,'dashboard')[1],'First run'),'independent review history');
     $snapshot['executed']=gmdate('c',time()-30);
@@ -324,5 +324,6 @@ namespace {
     require __DIR__.'/foundation.php';
     require __DIR__.'/validation.php';
     require __DIR__.'/qualification.php';
+    require __DIR__.'/system.php';
     echo "$n assertions passed\n";
 }

@@ -30,5 +30,5 @@ assert send(nonce=n,history=run,action='filter',filter='Regression').count('<art
 for fmt in ['html','json','csv']:
     body=send(nonce=n,history=run,action=fmt)
     assert run in body and base in body and 'Regression' in body
-    if fmt=='json': assert len(json.loads(body)['results'])==44
+    if fmt=='json': assert len(json.loads(body)['results'])==46
 print('HTTP checks passed')
