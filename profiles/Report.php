@@ -50,7 +50,7 @@ function report(array $run,string $format): string
     header{border-top:6px solid #08786f;padding:18px;background:#eef6f7}section,tr{break-inside:avoid}
     h2{color:#08786f}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px;border-bottom:1px solid #ccd9df}
     section{border-top:2px solid #08786f;padding-bottom:14px}b{display:inline-block;min-width:145px}div{overflow-wrap:anywhere}
-    @media print{body{font-size:10pt;margin:0}article{break-before:page}}</style></head><body>
+    @page{size:Letter portrait;margin:0.6in}@media print{body{font-size:10pt;margin:0}article{break-before:page}}</style></head><body>
     <header>RIGBY’S CLOUD &nbsp; / &nbsp; Verification report<h1>'.escape(Evidence::DISPLAY_NAME).'</h1>'.
     escape($run['environment'].' · '.$run['scenario'].' · '.$run['profile'].' · '.$run['executed']);
     if (isset($run['document_id'])) {

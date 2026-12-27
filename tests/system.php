@@ -208,7 +208,11 @@ if (PHP_SAPI!=='cli' || !function_exists('invoke')) exit;
         foreach (['first'=>$packet,'change'=>$comparison,'retest'=>$revision] as $name=>$fixture) {
             $fixture['example']=true;
             foreach (['ALL','CHG'] as $code) {
-                file_put_contents($dir.'/'.$name.'-'.$code.'.html',Export::render($fixture,$code,'html'));
+                ob_start();
+                Export::send($fixture,$code,'html','/fixture/dashboard');
+                $preview=ob_get_clean();
+                check(str_contains($preview,'id="lr-print-help"'),'screen controls on '.$name.' '.$code);
+                file_put_contents($dir.'/'.$name.'-'.$code.'.html',$preview);
             }
         }
     }

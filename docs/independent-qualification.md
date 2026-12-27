@@ -1,4 +1,4 @@
-# Independently checking Larissa v0.7.1
+# Independently checking Larissa v0.7.2
 
 The module can check its own files and evidence. A second test outside the installed module checks how it responds to known inputs and failures. This exercise is offline. It does not qualify a live REDCap installation or establish independent human review.
 
@@ -7,8 +7,8 @@ The module can check its own files and evidence. A second test outside the insta
 Use a trusted source checkout and a separately verified, extracted DEV package outside the web root. Keep the source revision, ZIP and manifest digests, PHP version, date, console output and any discrepancies with the test record. Use PHP CLI 8 or later.
 
 ```sh
-php tests/framework.php /staging/larissa_v0.7.1
-php tests/independent-qualification.php /staging/larissa_v0.7.1
+php tests/framework.php /staging/larissa_v0.7.2
+php tests/independent-qualification.php /staging/larissa_v0.7.2
 ```
 
 The second command takes about 11 seconds. It submits the dashboard forms through the packaged page handlers with an in-memory host. It waits through the actual cooldown without editing timestamps or stored checksums. It does not call Larissa’s evaluators or comparison functions directly. The challenge inputs and expected findings are fixed in the test script. A failed assertion stops the test with a nonzero exit code.

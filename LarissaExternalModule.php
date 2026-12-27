@@ -9,7 +9,7 @@ if (!class_exists(\ExternalModules\AbstractExternalModule::class)) {
 
 class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
 {
-    public const VERSION = '0.7.1';
+    public const VERSION = '0.7.2';
 
     public function larissaHasAccess(): bool
     {
@@ -27,32 +27,6 @@ class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
         } catch (\Throwable $failure) { return false; }
     }
 
-    private function larissaController(): Controller
-    {
-        require_once __DIR__ . '/lib/Controller.php';
-        return new Controller($this);
-    }
-
-    public function larissaPage(string $page): void
-    {
-        if (!headers_sent()) {
-            header('Cache-Control: private, no-store, max-age=0');
-            header('X-Content-Type-Options: nosniff');
-            header('Referrer-Policy: no-referrer');
-        }
-        if (!$this->larissaHasAccess()) {
-            if (!headers_sent()) { http_response_code(403); }
-            echo 'This module requires an authenticated REDCap super user in Control Center.';
-            return;
-        }
-        try {
-            $this->larissaController()->handle($page);
-        } catch (\Throwable $failure) {
-            if (!headers_sent()) { http_response_code(500); }
-            echo 'The module could not complete the request. Review module settings and the External Modules log before retrying.';
-        }
-    }
-
     /** REDCap validates the authenticated JavaScript Module Object request. No survey or public actions. */
     public function redcap_module_ajax($action, $payload, $project_id = null, $record = null, $instrument = null,
         $event_id = null, $repeat_instance = null, $survey_hash = null, $response_id = null,
@@ -68,7 +42,8 @@ class LarissaExternalModule extends \ExternalModules\AbstractExternalModule
             return ['ok'=>false, 'status'=>403];
         }
         try {
-            return $this->larissaController()->run($payload);
+            require_once __DIR__.'/lib/Controller.php';
+            return (new Controller($this))->run($payload);
         } catch (\UnexpectedValueException $failure) {
             return ['ok'=>false, 'status'=>422];
         } catch (\Throwable $failure) {

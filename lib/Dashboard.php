@@ -100,7 +100,7 @@ final class Dashboard
             . $hidden . '<input type="hidden" name="larissa_run" value="' . $h($run['id']) . '">'
             . '<button type="submit" class="lr-btn" name="larissa_format" value="csv">CSV</button>'
             . '<button type="submit" class="lr-btn" name="larissa_format" value="json">JSON</button>'
-            . '<button type="submit" class="lr-btn" name="larissa_format" value="html" formtarget="_blank">Print view</button>'
+            . '<button type="submit" class="lr-btn" name="larissa_format" value="html">Print view</button>'
             . '</form>' . ($older ? '<a href="' . $h($urls['dashboard']) . '">Back to latest run</a>' : '') . '</div></section>';
     }
 
@@ -232,10 +232,9 @@ final class Dashboard
             .self::icon('M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2').'History</a></div>';
     }
 
-    private static function reportForm(array $urls, array $ctx, string $token, string $id, bool $print = true): string
+    private static function reportForm(array $urls, array $ctx, string $token, string $id): string
     {
-        return '<form hidden id="' . $id . '" method="post" action="' . Report::h($urls['reports']) . '"'
-            . ($print ? ' target="_blank" rel="noopener"' : '') . '>' . $token
+        return '<form hidden id="' . $id . '" method="post" action="' . Report::h($urls['reports']) . '">' . $token
             . '<input type="hidden" name="action" value="automatic">'
             . '<input type="hidden" name="site" value="' . Report::h($ctx['site']) . '">';
     }
@@ -307,7 +306,7 @@ final class Dashboard
         $actions=['ALL'=>'Packet','CHG'=>'Change control','json'=>'JSON','csv'=>'CSV'];
         foreach ($actions as $key=>$label) {
             $print=$key==='ALL' || $key==='CHG';
-            $out.=self::reportForm($urls,$ctx,$token,'lr-open-'.$key,$print)
+            $out.=self::reportForm($urls,$ctx,$token,'lr-open-'.$key)
                 .'<input type="hidden" name="code" value="'.($print?$key:'ALL').'">'
                 .($print?'':'<input type="hidden" name="format" value="'.$key.'">').'</form>';
         }

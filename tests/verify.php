@@ -49,7 +49,29 @@ namespace {
     check(str_contains($empty,'name="redcap_csrf_token"') && !str_contains($empty,'test.invalid') && str_contains($empty,'Quick guide'),'framework form and same-origin paths');
     check(!$m->queries && !$m->writes,'dashboard is passive');
     capture('empty.html',$empty);
+    $routing = new class extends LarissaExternalModule {
+        public string $separator = '&';
+        public function getUrl($page) {
+            return str_replace('&', $this->separator, parent::getUrl($page));
+        }
+    };
+    foreach (['&amp;', '&#38;', '&#x26;'] as $separator) {
+        $routing->separator = $separator;
+        [$code,$routed] = invoke($routing,'dashboard');
+        foreach (['dashboard','run','reports','profiles','requirements','assets/larissa.css'] as $page) {
+            check($code===200 && str_contains($routed,'?prefix=larissa&amp;page='.$page.'"'), 'framework URL '.$separator.' '.$page);
+        }
+    }
+    foreach (['&#10;', '#', '&amp;amp;'] as $separator) {
+        $routing->separator = $separator;
+        [$code,$blocked]=invoke($routing,'run','POST',runPost($routing));
+        check($code===500 && $blocked!=='' && !$routing->writes && !$routing->queries,'bad URL blocked before running');
+    }
     $profiles = new LarissaExternalModule();
+    foreach ([['action'=>[]],['action'=>'start','profile'=>'missing']] as $invalid) {
+        [$code,$message]=invoke($profiles,'profiles','POST',$invalid+['redcap_csrf_token'=>$profiles->token]);
+        check($code===400 && trim($message)!=='' && !$profiles->logReads,'visible profile error');
+    }
     [$code,$view]=invoke($profiles,'profiles');
     check(str_contains($view,'<strong>'.$displayName.'</strong>') && str_contains($view,'>Verify module</button>')
         && str_contains(strip_tags($view), 'Lifecycle Assurance for REDCap Integrity, Security and System Assessment'),
@@ -131,7 +153,8 @@ namespace {
     $expected = match ($argv[2] ?? '') {'unknown'=>'Not Verified',default=>'Pass'};
     $initial = clone $m;
     [$code,$body] = invoke($initial,'run','POST',runPost($initial,'ENV-01'));
-    check($code===303 && $body==='' && !$initial->queries && $initial->writes===1,'form with no history');
+    check($code===303 && str_contains($body,'page=dashboard&amp;larissa_run=') && !str_contains($body,$initial->token)
+        && !$initial->queries && $initial->writes===1,'form with no history');
     $first = (new History($initial))->load()[0];
     check(count($first['results'])===1 && $first['results']['ENV-01']['status']===$expected,'version result');
     check(invoke($initial,'run','POST',runPost($initial))[0]===409,'stale form');

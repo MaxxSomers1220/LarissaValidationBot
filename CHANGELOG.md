@@ -1,5 +1,11 @@
 # Release history
 
+## 0.7.2 · Control Center navigation and print previews · DEV candidate
+
+- Preserve the destination when framework URLs use numeric HTML entities. Show a recovery message for missing module context and malformed profile requests. Include a results link when a browser does not follow a successful verification redirect.
+- Open all print previews in the same tab with a return link that stays off the printed report. Keep JSON and CSV downloads, existing access checks and stored evidence.
+- Exercise the rendered links and forms in fresh PHP processes. Confirm navigation, host authentication and print behavior on DEV.
+
 ## 0.7.1 · Control Center setup and dashboard · DEV candidate
 
 - Set missing labels and start verification from the dashboard. Larissa suggests a random alias and preserves existing settings.

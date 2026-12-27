@@ -127,13 +127,7 @@ namespace RigbysCloud\LarissaExternalModule\Profiles {
         $page($start);
         expect($host->writes===1,'pause writes on '.$issue);
     }
-    // The successful download intentionally terminates the HTTP handler.
-    $_POST=['action'=>'json','history'=>$old['run_id']];
-    ob_start();
-    register_shutdown_function(function() use ($old) {
-        $export=json_decode(ob_get_clean(),true,16,JSON_THROW_ON_ERROR);
-        expect($export['run_id']===$old['run_id'] && $export['sha256']===digest($export),'exact retained export');
-        echo "Profile archive, cooldown, corruption and baseline checks passed\n";
-    });
-    dashboard($env,false,$repo,'test-only');
+    $export=json_decode($page(['action'=>'json','history'=>$old['run_id']]),true,16,JSON_THROW_ON_ERROR);
+    expect($export['run_id']===$old['run_id'] && $export['sha256']===digest($export),'exact retained export');
+    echo "Profile archive, cooldown, corruption and baseline checks passed\n";
 }

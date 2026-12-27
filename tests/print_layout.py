@@ -18,6 +18,7 @@ from weasyprint.urls import URLFetcher
 def check_geometry(page):
     assert abs(page.rect.width - 612) < .01 and abs(page.rect.height - 792) < .01, "Letter size"
     text = page.get_text()
+    assert 'Return to dashboard' not in text and 'Ctrl+P' not in text, 'Preview controls printed'
     assert 'LARISSA' in text and 'SAMPLE ONLY' in text.upper(), "Missing running head"
     assert 'For review' in text and 'No approval or release decision' in text, "Missing review footer"
     words = page.get_text('words')

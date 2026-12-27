@@ -11,10 +11,38 @@ final class Controller
 
     public function __construct(private LarissaExternalModule $module) {}
 
+    /** Common entry point for the six framework pages, including direct request denials. */
+    public static function dispatch(mixed $module, string $page): void
+    {
+        if (!headers_sent()) {
+            header('Cache-Control: private, no-store, max-age=0');
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Type: text/html; charset=utf-8');
+            // Keep same-origin form requests identifiable to the host.
+            header('Referrer-Policy: same-origin');
+        }
+        if (!$module instanceof LarissaExternalModule) {
+            self::problem(403, 'Larissa could not find the REDCap module context. Reopen the module from Control Center.');
+            return;
+        }
+        if (!$module->larissaHasAccess()) {
+            self::problem(403, 'This module requires an authenticated REDCap super user in Control Center.');
+            return;
+        }
+        try {
+            (new self($module))->handle($page);
+        } catch (\Throwable) {
+            self::problem(500, 'Larissa could not open this page. Reopen the module from Control Center. If this continues, check the External Modules log.');
+        }
+    }
+
     private function url(string $page): string
     {
-        $generated = str_replace('&amp;', '&', $this->module->getUrl($page));
-        if (preg_match('/[\x00-\x20\x7f]/', $generated) || str_contains($generated, '\\')) {
+        // Decode before parsing. Otherwise the # in a numeric ampersand entity
+        // turns the remaining query (including the page name) into a fragment.
+        $generated = html_entity_decode($this->module->getUrl($page), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (preg_match('/[\x00-\x20\x7f]/', $generated) || str_contains($generated, '\\')
+            || str_contains($generated, '#') || str_contains($generated, '&amp;')) {
             throw new \RuntimeException('Invalid framework URL.');
         }
         $parts = parse_url($generated);
@@ -135,7 +163,7 @@ final class Controller
         return ['', ''];
     }
 
-    public function handle(string $page): void
+    private function handle(string $page): void
     {
         $method = $_SERVER['REQUEST_METHOD'] ?? '';
         $allowed = self::METHODS[$page] ?? null;
@@ -158,8 +186,11 @@ final class Controller
         $token = '';
         if ($page !== 'export') {
             $token = $this->module->getCSRFToken();
-            if (!is_string($token) || $token === '' || ($page !== 'dashboard' && headers_sent())) {
-                self::problem(403, 'Unable to initialize the protected form.'); return;
+            if (!is_string($token) || $token === '') {
+                self::problem(403, 'Unable to initialize the protected form. Reopen the module from Control Center.'); return;
+            }
+            if ($page !== 'dashboard' && headers_sent()) {
+                self::problem(500, 'REDCap started sending output before Larissa could open the page. Check the page configuration and PHP log.'); return;
             }
             if ($page !== 'dashboard') {
                 $this->workspace($page, $token, $method === 'POST');
@@ -230,6 +261,7 @@ final class Controller
         if (isset($reply['packet'])) $url.='&lr_saved='.rawurlencode($reply['packet']);
         else $url.='#lr-individual';
         header('Location: ' . $url, true, 303);
+        echo '<p>Verification saved. <a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">View the saved results</a></p>';
     }
 
     private function export(array $context): void
@@ -245,6 +277,6 @@ final class Controller
         $run = $history->find($recent, $id);
         if (!$run) { self::problem(404, 'This run is no longer available.'); return; }
         $report = Report::generate($run, $format, $context, ($recent[0]['id'] ?? null) !== $id);
-        Download::send($id, $format, $report);
+        Download::send($id, $format, $report, $format === 'html' ? self::selectedUrl($this->url('dashboard.php'), $id) . '#lr-individual' : '');
     }
 }

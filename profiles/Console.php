@@ -10,10 +10,12 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
     $token=$mock ? ($_SESSION['larissaNonce']??=bin2hex(random_bytes(32))) : $csrf;
     $post=$_SERVER['REQUEST_METHOD']==='POST'?$_POST:[];
     if ($mock && $_SERVER['REQUEST_METHOD']==='POST' && (!is_string($post['nonce']??null)||!hash_equals($token,$post['nonce']))) {
-        http_response_code(403); return;
+        http_response_code(403); echo 'Reopen the simulation to refresh the form.'; return;
     }
     foreach (['action','base','history','profile','filter','lookup'] as $field) {
-        if (isset($post[$field]) && !is_string($post[$field])) {http_response_code(400); return;}
+        if (isset($post[$field]) && !is_string($post[$field])) {
+            http_response_code(400); echo 'Invalid profile request. Reopen the verification profiles page.'; return;
+        }
     }
 
     $site=$env['site']??Facts::UNLABELLED;
@@ -26,7 +28,9 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
     if ($action==='lookup') { $selected=trim($post['lookup']??''); $reference=''; }
     if ($write) $selected='';
     if ($action==='self') $reference='';
-    if ($action==='start' && !isset(PROFILES[$profile])) { http_response_code(400); return; }
+    if ($action==='start' && !isset(PROFILES[$profile])) {
+        http_response_code(400); echo 'Select an available verification profile.'; return;
+    }
     if (($selected!=='' && !Evidence::validId($selected)) || ($reference!=='' && !Evidence::validId($reference)) ||
         (($action==='lookup'||isset(Download::TYPES[$action])) && $selected==='')) {
         http_response_code(400);
@@ -63,8 +67,8 @@ function dashboard(array $env,bool $mock,Repository $repo,string $csrf='',string
         }
     }
     if ($run && isset(Download::TYPES[$action])) {
-        Download::send($run['run_id'],$action,report($run,$action),false);
-        exit;
+        Download::send($run['run_id'],$action,report($run,$action),$home);
+        return;
     }
     $labels=$baselines=[];
     foreach ($history as $key=>$item) {

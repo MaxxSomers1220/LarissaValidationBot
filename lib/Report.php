@@ -78,7 +78,7 @@ final class Report
             . '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h(Evidence::DISPLAY_NAME) . ' · Report</title>'
             . '<style>body{max-width:850px;margin:30px auto;padding:0 18px;color:#19243b;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}'
             . 'article{break-inside:avoid;border-top:1px solid #a8b0c6;padding:13px 0}h1,h2,p{margin:0 0 6px}h2{font-size:17px}'
-            . 'header{margin:0 0 22px}small{color:#414c61}@media print{body{font-size:10pt;margin:0}h2{font-size:12pt}article{padding:8px 0}}</style>'
+            . 'header{margin:0 0 22px}small{color:#414c61}@page{size:Letter portrait;margin:0.6in}@media print{body{font-size:10pt;margin:0}h2{font-size:12pt}article{padding:8px 0}}</style>'
             . '</head><body><header><h1>' . $h(Evidence::DISPLAY_NAME) . '</h1><p>Control Center verification report</p><p>'
             . $h($doc['document_id']) . ' · Revision ' . $doc['document_revision'] . ' · ' . $h($doc['document_status'])
             . '</p><p>Evidence reference · ' . $h($doc['evidence_reference']) . ' · ' . $h($doc['scope']) . '</p><p>'

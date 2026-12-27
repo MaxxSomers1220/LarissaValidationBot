@@ -1,10 +1,12 @@
-# Architecture · v0.7.1
+# Architecture · v0.7.2
 
-Larissa runs in a single REDCap installation. The entry class checks authentication, system context, module enablement and super-user status before dispatch. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
+Larissa runs in a single REDCap installation. The six page scripts enter the same controller. It requires a valid module instance and checks authentication, system context, module enablement and super-user status before handling the request. `lib/Controller.php` builds local Framework URLs and handles protected forms. REDCap validates the native form token. Neither validation page provides an execution endpoint.
 
 ## Request and evidence flow
 
-One method allowlist guards the six page routes. The framework verifies native form tokens. Larissa rejects missing tokens, cross-origin submissions indicated by Fetch Metadata, and uploaded files before reading evidence. The authenticated AJAX hook shares the dashboard run handler. The controller loads the dashboard renderer on demand. A common download helper applies the filename, content type and content security policy to exports. Profile HTML downloads as an attachment. Dashboard and packet HTML open for printing.
+One method allowlist guards the six page routes. The framework verifies native form tokens. Larissa rejects missing tokens, cross-origin submissions indicated by Fetch Metadata, and uploaded files before reading evidence. The authenticated AJAX hook shares the dashboard run handler. The controller loads the dashboard renderer on demand. A common download helper applies the filename, content type and content security policy to exports. Framework URLs are decoded before the path and query are extracted. The controller escapes them at the HTML boundary and keeps requests on the current origin. A successful native run sends a 303 and a link to the saved result. Missing framework context yields a visible 403 without disclosing evidence.
+
+Dashboard, profile and validation HTML open inline in the same tab. The preview adds a screen-only return link at delivery time. The report renderers keep their original evidence and identifiers. Only the same origin may frame previews. Scripts and form submissions are blocked in the reports. JSON and CSV remain attachments.
 
 The report selector reads each bounded history once. The profile adapter validates each digest and source ID before reducing that snapshot to a menu entry or selected evidence. A retained ID outside the window uses a bounded lookup. A second match makes it ambiguous. Missing original baselines remain visible as comparison gaps. Dashboard runs can share an identical validated definition array within one request. Results, context and expectations are still checked on every run.
 

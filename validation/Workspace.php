@@ -492,7 +492,7 @@ final class Workspace
         $search = is_string($input['search'] ?? null) ? trim(substr($input['search'],0,120)) : '';
         $rows = $this->packet['rows'];
         $out = '<section class="lv-card"><div class="lv-row"><h3>Requirements in scope</h3>'
-            .$this->form('preview', ['code'=>'RTM'],'reports').'<button formtarget="_blank">Preview traceability matrix</button></form></div>'
+            .$this->form('preview', ['code'=>'RTM'],'reports').'<button>Preview traceability matrix</button></form></div>'
             .'<p>Filters apply to this list. The matrix includes the full applied scope.</p>'
             .$this->form('view').'<div class="lv-grid lv-filters">'
             .self::field('filters[search]','Search requirements', $search,120,'search','placeholder="ID, text or reference"');
@@ -566,10 +566,10 @@ final class Workspace
             : 'Review open findings. Select a primary run and a matching baseline for a technical comparison.';
         return '<div class="lv-previews">'
             .$this->form('preview', ['code'=>'ALL'])
-            .'<button class="lv-primary" formtarget="_blank">Preview full validation packet</button>'
+            .'<button class="lv-primary">Preview full validation packet</button>'
             .'<p>Open all eight documents, the register and the supporting evidence appendix.</p></form>'
             .$this->form('preview', ['code'=>'CHG'])
-            .'<button class="lv-primary" formtarget="_blank">Preview change control report</button>'
+            .'<button class="lv-primary">Preview change control report</button>'
             .'<p>'.$comparison.'</p></form></div>';
     }
 
@@ -662,7 +662,7 @@ final class Workspace
         $out = '<section class="lv-card"><div class="lv-row"><h3>Document preview</h3><span class="lv-status">For review</span></div>'
             .$this->previewButtons()
             .$this->reviewPriorities()
-            .'<p class="lv-muted">Previews use the applied scope and evidence. In the new tab, print on US Letter or choose Save as PDF. '
+            .'<p class="lv-muted">Previews use the applied scope and evidence. In this tab, print on US Letter or choose Save as PDF. '
             .'Previewing and downloading leave the archive unchanged.</p>';
         if (!$this->example) {
             $out .= '<dl class="lv-facts">';
@@ -679,7 +679,7 @@ final class Workspace
             .'<p>JSON and CSV include the full traceability context for the selected view.</p>'
             .$this->form('').'<div class="lv-pick">'
             .self::choice('code','Document or packet',self::DOCUMENTS,'ALL')
-            .'<button class="lv-primary" name="action" value="preview" formtarget="_blank">Preview and print</button>'
+            .'<button class="lv-primary" name="action" value="preview">Preview and print</button>'
             .'<button name="action" value="json">JSON</button><button name="action" value="csv">CSV</button></div></form></details></section>';
         $out .= $this->findings();
         if ($this->example) return $out;
@@ -703,7 +703,7 @@ final class Workspace
             : self::field('packet_id','Packet ID (24 characters)', '', 24, 'text','required minlength="24" pattern="[a-f0-9]{24}"');
         return $this->form('saved').'<div class="lv-grid">'.$selector
             .self::choice('code','Saved document or packet',self::DOCUMENTS,'ALL')
-            .'</div><div class="lv-actions"><button name="format" value="html" formtarget="_blank">Open and print</button>'
+            .'</div><div class="lv-actions"><button name="format" value="html">Open and print</button>'
             .'<button name="format" value="json">JSON</button><button name="format" value="csv">CSV</button></div></form>';
     }
 

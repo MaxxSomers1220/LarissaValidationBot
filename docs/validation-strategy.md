@@ -1,4 +1,4 @@
-# DEV validation strategy · v0.7.1
+# DEV validation strategy · v0.7.2
 
 Use the [methodology](methodology.md) to plan the review. Save a working copy of the [DEV checklist](DEV-checklist.csv) in controlled local storage. **All 46 live activities for this build start as Not Verified.** Record observed outcomes and evidence references only after performing each activity. An offline test result cannot establish compatibility with the institution’s host.
 
@@ -41,7 +41,7 @@ Use the [offline upgrade exercise](inspection-rehearsal.md) to practice the revi
 
 Complete DEV-12 and DEV-26 together under the local DEV change procedure. Export the native reports, packet, library revision reference and any independent records first. Preserve the log history. On each node use the retained prior module version under the same `larissa` prefix and restore its corresponding trusted manifest reference. Recheck the earlier version’s own report exports. Versions predating the validation workspace cannot display the new packet events. v0.4.0 cannot interpret extended requirements revisions. Keep validation editing paused on older versions.
 
-Return all nodes to v0.7.1, verify the package and corresponding digest, restore the original labels and confirm the intended settings. Retrieve the previous run, library and saved packet by ID. Compare them with the controlled pre-switch copies and verify that an eligible v0.7.0 baseline can still be selected. Leave an unavailable rollback test **Not Verified** and document why. Do not edit historical log entries to make a comparison succeed.
+Return all nodes to v0.7.2, verify the package and corresponding digest, restore the original labels and confirm the intended settings. Retrieve the previous run, library and saved packet by ID. Compare them with the controlled pre-switch copies and verify that an eligible v0.7.0 baseline can still be selected. Leave an unavailable rollback test **Not Verified** and document why. Do not edit historical log entries to make a comparison succeed.
 
 ## Resolve gaps locally
 

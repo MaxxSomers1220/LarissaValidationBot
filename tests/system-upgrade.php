@@ -10,7 +10,7 @@ $host->folder='larissa_v'.$host::VERSION;
 $host->settings=['larissa-environment'=>'DEV','larissa-site-code'=>'TestSite'];
 $system=new SystemVerification($host,Review::context($host));
 if ($argv[2]==='capture') {
-    check($host::VERSION==='0.7.0','capture with original v0.7.0');
+    check(in_array($host::VERSION,['0.7.0','0.7.1'],true),'capture with v0.7.0 or v0.7.1');
     foreach (['ok','throw'] as $i=>$db) {
         $host->db=$db;
         $history=new History($host);
@@ -31,17 +31,17 @@ if ($argv[2]==='capture') {
             unset($event);
         }
     }
-    echo json_encode($host->logs,JSON_THROW_ON_ERROR);
+    echo json_encode([$host::VERSION,$host->logs],JSON_THROW_ON_ERROR);
     exit;
 }
-$host->logs=json_decode(stream_get_contents(STDIN),true,24,JSON_THROW_ON_ERROR);
+[$source,$host->logs]=json_decode(stream_get_contents(STDIN),true,24,JSON_THROW_ON_ERROR);
 $state=$system->overview(false);
 check($state['ready'] && $state['candidate']===$state['current']['profile_id'],'compatible earlier profile');
 check(count($state['history'])===2,'history');
-check($state['current']['module']==='0.7.0'&&$state['current']['library']==='0.7.0','old metadata');
+check($state['current']['module']===$source&&$state['current']['library']===$source,'old metadata');
 check($state['comparison']['available'] && $state['comparison']['counts']['unavailable']===1,'lost evidence');
 check($state['comparison']['items'][0]['name']==='Database connectivity','DB');
 check($state['comparison']['items'][0]['before']==='Pass · Returned 1','before');
 check($state['comparison']['items'][0]['after']==='Error · Observation failed','after');
 check(!$host->queries && !$host->writes,'passive');
-echo 'v0.7.0 → '.$host::VERSION.' source, verified '.$n.' automatic comparison assertions.'.PHP_EOL;
+echo 'v'.$source.' → '.$host::VERSION.' source, verified '.$n.' automatic comparison assertions.'.PHP_EOL;

@@ -1,6 +1,6 @@
 # REDCap Validation and Verification
 
-**Rigby’s Cloud · v0.7.1 · Validation evidence and change control**
+**Rigby’s Cloud · v0.7.2 · Validation evidence and change control**
 
 Meet **LARISSA**, your slightly obsessive REDCap companion, dedicated to **L**ifecycle **A**ssurance for **R**EDCap **I**ntegrity, **S**ecurity and **S**ystem **A**ssessment. She checks the things you meant to check, questions the things you assumed were working, and provides evidence for those awkward moments when someone asks, “Did we actually test that?” Because while “it worked last time” is a comforting sentiment, it’s a terrible validation strategy. Or, as we like to say around Rigby’s Cloud… **L**et’s **A**ctually **R**eview **I**t before **S**omething **S**erious **A**rises. 😉
 
@@ -36,12 +36,18 @@ The latest verification summary and both reports use the same saved packet. The 
 
 Open **Advanced tools** for the nine individual dashboard checks and their history, verification profiles, requirement mapping and custom reports. Running an individual check leaves the latest system packet unchanged.
 
+## Opening pages and printing
+
+Previews open in the current tab. Use **Ctrl+P** or **⌘P** to print on US Letter or save as PDF. **Return to dashboard** takes you back without submitting the form again. The navigation bar is hidden on paper. JSON and CSV still download directly.
+
+If a page is blank, reopen the module from Control Center after signing in again. Try **Validation Reports** from the Control Center menu and from **Advanced tools**. If a page still fails, record the button or menu name, HTTP status and time for your local administrator. A request blocked before Larissa loads may have no module message. Keep URLs, tokens, evidence and server logs private. After a run, check **History** before retrying.
+
 ## Installation
 
-Keep the existing `larissa` prefix for settings and log continuity. This update requires a new manifest pin. No database migration, log rewrite or project setup is required. See [migration and rollback](docs/validation-model.md#migration-and-rollback).
+Keep the existing `larissa` prefix for settings and log continuity. If you use a manifest pin, update it for this release. No database migration, log rewrite or project setup is required. See [migration and rollback](docs/validation-model.md#migration-and-rollback).
 
 1. Confirm the destination is DEV, isolated from production. Export evidence before switching versions and keep the previous folder for rollback. For a new installation confirm the prefix larissa is available.
-2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.7.1/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
+2. Use only the deployment ZIP. Extract the single folder to the local modules directory so that `modules/larissa_v0.7.2/config.json` sits beside `LarissaExternalModule.php`. Deploy the same files on each web node. The PHP process needs read access only. Keep tooling, development sources and archives outside the web root.
 3. In **Control Center → External Modules → Manage** run Module Security Scanning and review findings before activation. Enable **REDCap Validation and Verification** at system level only. Leave project and all-project enablement off. The author email is a pilot placeholder.
 4. Open **REDCap Validation and Verification** as a system administrator. No external service, project, credential, agent, scheduled task, shell access or PHP worker change is required. Administrator actions write only Larissa settings and evidence. The hosting framework may record normal access logs.
 

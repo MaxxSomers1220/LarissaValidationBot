@@ -74,7 +74,7 @@ final class Portal
             if ($automatic && (($packet['selection']['source']??'')!=='Verify System' || !in_array($code,['ALL','CHG'],true))) {
                 throw new InputError('Choose a retained system packet and a supported report.');
             }
-            Export::send($packet,$code,$input['format']??'html');
+            Export::send($packet,$code,$input['format']??'html',$urls['dashboard']);
             return;
         }
         $store=$configured?new Archive($this->module,$site,Archive::LIBRARY):null;
@@ -149,7 +149,7 @@ final class Portal
         // Assess once. All runs, scope and mappings must be valid before either archive can be written.
         $packet=Packet::build($library,$runs,$baseline,$scope,$category,$prior,$revision);
         if (in_array($action,['preview','json','csv'],true)) {
-            Export::send($packet,$code,$action==='preview'?'html':$action);
+            Export::send($packet,$code,$action==='preview'?'html':$action,$urls['dashboard']);
             return;
         }
         if ($save) {

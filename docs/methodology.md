@@ -1,6 +1,6 @@
 # REDCap Validation and Verification · Methodology
 
-**v0.7.1 · Requirements and validation documentation · DEV candidate**
+**v0.7.2 · Requirements and validation documentation · DEV candidate**
 
 Larissa helps a REDCap administrator answer three questions after a change. Which installation did we examine? What did each check establish? What still needs local evidence?
 
